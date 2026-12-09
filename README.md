@@ -82,6 +82,7 @@ ws/
 ├── scripts/                          <- build.sh, run_task1.sh, run_task2.sh
 └── src/
     ├── interfaces/               <- custom msgs/srvs              (ament_cmake)
+    ├── kinematics/               <- robot kinematics (maths only) (ament_python)
     ├── description/              <- URDF/Xacro, RViz configs      (ament_cmake)
     ├── gazebo/                   <- worlds, models, bridge        (ament_cmake)
     ├── perception/               <- lane + obstacle detection     (ament_python)
@@ -194,6 +195,41 @@ Add these three lines to `src/interfaces/package.xml`, inside `<package>` and be
 
 **To add a new message later:** create the `.msg` file and add its path to the `rosidl_generate_interfaces` list.
 
+### 5.1b `kinematics` (shared robot model)
+
+A maths-only library with no ROS nodes. It holds the differential-drive kinematics so that `localization`, `control`, and `hardware` all use one tested implementation, and simulation and hardware share identical equations.
+
+```bash
+cd src
+ros2 pkg create kinematics --build-type ament_python
+cd ..
+```
+
+There are no nodes, so `setup.py` needs no `entry_points` changes.
+
+**Source code goes in:** `src/kinematics/kinematics/`
+
+| File | Content |
+|---|---|
+| `diff_drive.py` | Forward kinematics, inverse kinematics, odometry update (x, y, θ) |
+| `params.py` (optional) | Wheel radius and track width constants or loader |
+
+Tests go in `src/kinematics/test/test_diff_drive.py`.
+
+**Packages that depend on it:** add this line to `package.xml` in `localization`, `control`, and `hardware`:
+
+```xml
+  <depend>kinematics</depend>
+```
+
+Usage from any of those packages:
+
+```python
+from kinematics.diff_drive import ...
+```
+
+**Single source of truth for dimensions:** wheel radius and track width appear in the URDF/SDF, the Gazebo `DiffDrive` plugin, `params.yaml`, and the Python model. Treat `bringup/config/params.yaml` as the source of truth and check that the URDF and plugin values match it, otherwise simulated odometry and the code's equations will disagree.
+
 ### 5.2 `description` (robot model)
 
 ```bash
@@ -300,7 +336,7 @@ Also fill in `maintainer`, `maintainer_email`, `description`, and `license` in b
 ```bash
 cd src
 ros2 pkg create localization --build-type ament_python \
-  --dependencies rclpy nav_msgs sensor_msgs geometry_msgs tf2_ros
+  --dependencies rclpy nav_msgs sensor_msgs geometry_msgs tf2_ros kinematics
 cd ..
 
 make_stub localization localization_node LocalizationNode
@@ -408,6 +444,7 @@ Add to `src/bringup/package.xml` (before `<export>`):
   <exec_depend>localization</exec_depend>
   <exec_depend>control</exec_depend>
   <exec_depend>hardware</exec_depend>
+  <exec_depend>amr_kinematics</exec_depend>
 ```
 
 **Source code goes in:**
@@ -497,6 +534,7 @@ rviz2              # RViz window should open
 | `control` | [ ] | [ ] | [ ] | 2 nodes |
 | `hardware` | [ ] | [ ] | [ ] | 5 nodes |
 | `bringup` | [ ] | [ ] | n/a | |
+| `amr_kinematics` | [ ] | [ ] | n/a | Imports from Python; unit tests pass |
 
 ### 6.5 Running (once code exists)
 

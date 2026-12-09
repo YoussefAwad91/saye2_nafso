@@ -1,0 +1,21 @@
+lane_detector_node:
+  ros__parameters:
+    lane_width_m: 0.40
+    # TODO: HSV/threshold values, ROI, camera calibration
+
+obstacle_detector_node:
+  ros__parameters:
+    detection_range_m: 0.5     # TODO: tune
+    # TODO: filtering parameters
+
+lane_controller_node:
+  ros__parameters:
+    kp: 0.0                    # TODO: tune
+    ki: 0.0
+    kd: 0.0
+    cruise_speed_mps: 0.0
+
+mission_manager_node:
+  ros__parameters:
+    start_lane: right
+    # TODO: switching thresholds

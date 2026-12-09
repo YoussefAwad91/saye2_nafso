@@ -1,0 +1,85 @@
+# =============================================================================
+# robot_params.yaml: single source of truth for robot geometry AND all sensor
+# transforms. Units: metres, radians, kilograms, seconds.
+#
+# Frame convention (REP-103): x forward, y left, z up. Roll/pitch/yaw are about
+# x/y/z of the parent frame. POSITIVE PITCH TILTS THE SENSOR'S X AXIS DOWNWARD.
+#
+# Sensor pose = transform from `parent` frame to the sensor `frame`.
+# Change a pose here and rebuild/relaunch; nothing else needs editing.
+# Values marked PLACEHOLDER must be replaced with your real hardware's values.
+# =============================================================================
+
+frames:
+  base: base_link        # origin = midpoint of the drive-wheel axle, at axle height
+  odom: odom
+
+base:                    # chassis box
+  length: 0.20           # x
+  width: 0.12            # y
+  height: 0.05           # z
+  z_offset: 0.02         # chassis centre above base_link origin
+  mass: 1.0
+
+wheels:                  # two driven wheels, axle at base_link origin
+  radius: 0.035
+  width: 0.02
+  mass: 0.1
+  track: 0.16            # distance between wheel centres (y)
+  x_offset: 0.0          # axle position along base_link x
+  friction: 1.0
+
+casters:                 # two frictionless balls (front and rear) for stability
+  radius: 0.015
+  mass: 0.02
+  x_offset: 0.08         # +/- this value along x
+
+sensors:
+  camera:                # PLACEHOLDER pose/optics until the real camera is chosen
+    frame: camera_link
+    parent: base_link
+    x: 0.08
+    y: 0.0
+    z: 0.12
+    roll: 0.0
+    pitch: 0.5236        # 30 deg downward so the lane tape is in view
+    yaw: 0.0
+    update_rate: 30
+    width: 640
+    height: 480
+    hfov: 1.4            # rad
+    near: 0.05
+    far: 10.0
+
+  imu:
+    frame: imu_link
+    parent: base_link
+    x: 0.0
+    y: 0.0
+    z: 0.03
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0
+    update_rate: 100
+
+  ultrasonic:            # PLACEHOLDER values typical of an HC-SR04; use your datasheet
+    frame: ultrasonic_link
+    parent: base_link
+    x: 0.105             # on the front face of the chassis
+    y: 0.0
+    z: 0.02
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0
+    update_rate: 20
+    fov: 0.26            # total beam angle, rad (about 15 deg)
+    samples: 5           # rays across the beam; output is the minimum range
+    min_range: 0.02
+    max_range: 4.0
+
+  wheel_encoders:        # sim: wheel joint states on /joint_states act as encoders
+    left_joint: left_wheel_joint
+    right_joint: right_wheel_joint
+    left_frame: left_wheel_link     # frame poses come from wheels.track / x_offset
+    right_frame: right_wheel_link
+    ticks_per_rev: null  # PLACEHOLDER: set from your encoder datasheet (hardware only)

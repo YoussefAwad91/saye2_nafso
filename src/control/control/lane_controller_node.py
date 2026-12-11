@@ -320,9 +320,11 @@ class LaneControllerNode(Node):
         heading_error = self._wrap_angle(desired_yaw - current_yaw)
         if lane_change_settled(progress, self.lane_change_length):
             self.lane_change = None
-            self.last_angular_speed = 0.0
+            # NOTE: last_angular_speed is intentionally NOT reset here.
             self.get_logger().info(
-                'Quintic lane change complete; resuming lane tracking')
+                f'Lane change complete: lat_err={lateral_error:.3f} '
+                f'head_err={heading_error:.3f} '
+                f'w={self.last_angular_speed:.3f}')
             self._publish_lane_change_active(False)
             self._try_start_lane_change()
             return None
@@ -334,14 +336,31 @@ class LaneControllerNode(Node):
             self.lane_change_heading_gain,
             self.lane_change_settle_heading_gain,
         )
+        reference_curvature = self._reference_curvature(
+            progress, change['lateral_shift'])
         angular_speed = self.cruise_speed * (
-            heading_gain * heading_error
+            reference_curvature
+            + heading_gain * heading_error
             + math.atan2(
                 self.lateral_gain * lateral_error,
                 self.cruise_speed,
             )
         )
         return angular_speed
+
+    def _reference_curvature(self, progress, lateral_shift):
+        """Numerically differentiate the reference heading along the path."""
+        ds = 0.01  # metres
+        args = (
+            lateral_shift,
+            self.obstacle_clearance_shift,
+            self.lane_change_approach_length,
+            self.obstacle_pass_distance,
+            self.lane_change_length,
+        )
+        _, heading_next = obstacle_avoidance_reference(progress + ds, *args)
+        _, heading_prev = obstacle_avoidance_reference(progress - ds, *args)
+        return (heading_next - heading_prev) / (2.0 * ds)
 
     def _publish_lane_change_active(self, active):
         message = Bool()

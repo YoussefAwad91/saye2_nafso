@@ -41,6 +41,8 @@ def launch_setup(context, *args, **kwargs):
     xacro_file = os.path.join(desc_share, 'urdf', 'robot.urdf.xacro')
     rviz_cfg = os.path.join(desc_share, 'rviz', 'robot.rviz')
     adapter = os.path.join(gz_share, 'scripts', 'scan_to_range.py')
+    wheel_command_adapter = os.path.join(
+        gz_share, 'scripts', 'wheel_command_bridge.py')
 
     robot_description = ParameterValue(
         Command([FindExecutable(name='xacro'), ' ', xacro_file]), value_type=str)
@@ -76,12 +78,36 @@ def launch_setup(context, *args, **kwargs):
         package='control', executable='lane_controller_node', output='screen',
         parameters=[params_file])
 
+    diff_drive_controller = Node(
+        package='kinematics', executable='diff_drive_controller_node',
+        output='screen', parameters=[params_file])
+
+    localization = Node(
+        package='localization', executable='localization_node',
+        output='screen', parameters=[params_file])
+
+    localization_state_publisher = Node(
+        package='robot_state_publisher', executable='robot_state_publisher',
+        parameters=[
+            params_file,
+            {'robot_description': robot_description,
+             'frame_prefix': 'localization/'},
+        ],
+        remappings=[('robot_description', 'localization/robot_description')],
+        output='screen')
+
     mission_manager = Node(
         package='control', executable='mission_manager_node', output='screen',
         parameters=[params_file])
 
     # Run as a plain script so it works even if the file has no execute bit (Windows mounts).
     ultrasonic_adapter = ExecuteProcess(cmd=['python3', adapter], output='screen')
+    wheel_command_bridge = ExecuteProcess(
+        cmd=[
+            'python3', wheel_command_adapter, '--ros-args',
+            '--params-file', params_file,
+        ],
+        output='screen')
 
     rviz = Node(
         package='rviz2', executable='rviz2', arguments=['-d', rviz_cfg],
@@ -89,9 +115,11 @@ def launch_setup(context, *args, **kwargs):
         condition=IfCondition(LaunchConfiguration('rviz')))
 
     return [
-        gazebo, robot_state_publisher, spawn, bridge,
+        gazebo, robot_state_publisher, localization_state_publisher,
+        spawn, bridge,
         ultrasonic_adapter, lane_detector, obstacle_detector,
-        lane_controller, mission_manager, rviz,
+        lane_controller, mission_manager, diff_drive_controller,
+        wheel_command_bridge, localization, rviz,
     ]
 
 

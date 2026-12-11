@@ -8,11 +8,17 @@
   gz_type_name: "gz.msgs.Clock"                    # Gazebo message type.
   direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-# --- actuation ---
-- ros_topic_name: "cmd_vel"                       # ROS topic exposed to other nodes.
-  gz_topic_name: "cmd_vel"                         # Gazebo topic to bridge.
-  ros_type_name: "geometry_msgs/msg/Twist"          # ROS message type.
-  gz_type_name: "gz.msgs.Twist"                    # Gazebo message type.
+# --- wheel velocity commands ---
+- ros_topic_name: "wheel_commands/left"
+  gz_topic_name: "/model/robot/joint/left_wheel_joint/cmd_vel"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+
+- ros_topic_name: "wheel_commands/right"
+  gz_topic_name: "/model/robot/joint/right_wheel_joint/cmd_vel"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
   direction: ROS_TO_GZ                             # Data flows from ROS to Gazebo.
 
 # --- odometry / TF / wheel encoders ---

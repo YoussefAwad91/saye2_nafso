@@ -20,11 +20,14 @@
   <exec_depend>rviz2</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>control</exec_depend>
   <exec_depend>perception</exec_depend>
+  <exec_depend>kinematics</exec_depend>
+  <exec_depend>localization</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

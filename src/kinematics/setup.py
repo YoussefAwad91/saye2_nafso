@@ -24,6 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'diff_drive_controller_node = '
+            'kinematics.diff_drive_controller_node:main',
         ],
     },
 )

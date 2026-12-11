@@ -187,18 +187,27 @@
 
   <!-- ===================== Gazebo plugins ===================== -->
   <gazebo>
-    <!-- Differential drive: /cmd_vel in, /odom and odom->base_link TF out -->
-    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-      <left_joint>left_wheel_joint</left_joint>
-      <right_joint>right_wheel_joint</right_joint>
-      <wheel_separation>${W['track']}</wheel_separation>
-      <wheel_radius>${W['radius']}</wheel_radius>
+    <!-- Each wheel is driven by its inverse-kinematics velocity setpoint. -->
+    <plugin filename="gz-sim-joint-controller-system"
+            name="gz::sim::systems::JointController">
+      <joint_name>left_wheel_joint</joint_name>
+      <topic>/model/robot/joint/left_wheel_joint/cmd_vel</topic>
+    </plugin>
+    <plugin filename="gz-sim-joint-controller-system"
+            name="gz::sim::systems::JointController">
+      <joint_name>right_wheel_joint</joint_name>
+      <topic>/model/robot/joint/right_wheel_joint/cmd_vel</topic>
+    </plugin>
+
+    <!-- Preserve Gazebo ground-truth odometry and the actual robot TF. -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>${ODOM}</odom_frame>
+      <robot_base_frame>${BASE}</robot_base_frame>
       <odom_publish_frequency>50</odom_publish_frequency>
-      <topic>cmd_vel</topic>
       <odom_topic>odom</odom_topic>
       <tf_topic>tf</tf_topic>
-      <frame_id>${ODOM}</frame_id>
-      <child_frame_id>${BASE}</child_frame_id>
+      <dimensions>2</dimensions>
     </plugin>
 
     <!-- Wheel joint angles/velocities = simulated wheel encoders -->

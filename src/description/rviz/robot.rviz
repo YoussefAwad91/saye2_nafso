@@ -21,6 +21,18 @@ Visualization Manager:
         Durability Policy: Transient Local
         History Policy: Keep Last
         Reliability Policy: Reliable
+    - Class: rviz_default_plugins/RobotModel
+      Name: Localization Estimate
+      Enabled: true
+      Alpha: 0.35
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      TF Prefix: localization
     - Class: rviz_default_plugins/Image
       Name: Camera
       Enabled: true
@@ -44,12 +56,30 @@ Visualization Manager:
     Fixed Frame: odom
     Frame Rate: 30
   Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: true
+      Topic:
+        Value: /clicked_point
   Views:
     Current:
-      Class: rviz_default_plugins/Orbit
+      Class: rviz_default_plugins/ThirdPersonFollower
       Distance: 1.5
       Pitch: 0.6
       Yaw: 3.3
+      Target Frame: base_link
       Focal Point:
         X: 0.0
         Y: 0.0

@@ -61,3 +61,28 @@ mission_manager_node:
     clear_samples_required: 3           # Consecutive clear obstacle readings required before rearming.
     rearm_distance_m: 2.2                # Minimum travel distance after a lane switch before rearming.
     publish_rate_hz: 5.0                # Target-lane publication frequency.
+
+diff_drive_controller_node:
+  ros__parameters:
+    cmd_vel_topic: cmd_vel
+    odometry_topic: localization/odom
+    wheel_command_topic: wheel_commands  # JointState velocity setpoints in rad/s.
+    left_wheel_joint: left_wheel_joint
+    right_wheel_joint: right_wheel_joint
+    wheel_radius_m: 0.035
+    wheel_track_m: 0.16
+    command_timeout_sec: 0.5
+
+localization_node:
+  ros__parameters:
+    joint_states_topic: joint_states
+    imu_topic: imu/data
+    odometry_topic: localization/odom
+    odom_frame: odom
+    base_frame: localization/base_link
+    left_wheel_joint: left_wheel_joint
+    right_wheel_joint: right_wheel_joint
+    wheel_radius_m: 0.035
+    wheel_track_m: 0.16
+    update_rate_hz: 50.0
+    sensor_timeout_sec: 0.5

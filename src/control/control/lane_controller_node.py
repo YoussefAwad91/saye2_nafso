@@ -1,13 +1,374 @@
-"""LaneControllerNode: TODO describe what this node does."""
+"""Follow the detected lane and track smooth lane-change trajectories."""
+
+import math
 
 import rclpy
+from geometry_msgs.msg import Twist
+from interfaces.msg import LaneInfo
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from std_msgs.msg import Bool, Int8
+
+from control.mission_logic import nearest_lane_estimate
+from control.trajectory import (
+    lane_change_settled,
+    lane_change_heading_gain,
+    lane_centering_error,
+    lane_follow_angular_speed,
+    lane_follow_speed,
+    obstacle_avoidance_reference,
+    rate_limited_angular_speed,
+)
 
 
 class LaneControllerNode(Node):
+    """Track lanes with continuous differential-drive velocity commands."""
+
     def __init__(self):
         super().__init__('lane_controller_node')
-        # TODO: declare parameters, create subscribers/publishers/timers here
+        self.declare_parameter('lane_info_topic')
+        self.declare_parameter('odom_topic')
+        self.declare_parameter('target_lane_topic')
+        self.declare_parameter('cmd_vel_topic')
+        self.declare_parameter('lane_change_active_topic')
+        self.declare_parameter('cruise_speed_mps')
+        self.declare_parameter('lane_width_m')
+        self.declare_parameter('lane_center_offset_factor')
+        self.declare_parameter('robot_width_m')
+        self.declare_parameter('lane_boundary_margin_m')
+        self.declare_parameter('lane_change_length_m')
+        self.declare_parameter('lane_change_approach_length_m')
+        self.declare_parameter('obstacle_pass_distance_m')
+        self.declare_parameter('obstacle_clearance_shift_m')
+        self.declare_parameter('lateral_gain')
+        self.declare_parameter('heading_gain')
+        self.declare_parameter('lane_change_heading_gain')
+        self.declare_parameter('lane_change_settle_heading_gain')
+        self.declare_parameter('max_angular_speed_rps')
+        self.declare_parameter('max_lane_follow_angular_speed_rps')
+        self.declare_parameter('max_angular_acceleration_rps2')
+        self.declare_parameter('min_lane_speed_ratio')
+        self.declare_parameter('min_adjacent_confidence')
+        self.declare_parameter('control_rate_hz')
+
+        self.cruise_speed = float(self.get_parameter('cruise_speed_mps').value)
+        self.lane_width = float(self.get_parameter('lane_width_m').value)
+        self.lane_center_offset_factor = float(
+            self.get_parameter('lane_center_offset_factor').value)
+        self.lane_center_offset = (
+            self.lane_center_offset_factor * self.lane_width)
+        self.robot_width = float(self.get_parameter('robot_width_m').value)
+        self.lane_boundary_margin = float(
+            self.get_parameter('lane_boundary_margin_m').value)
+        self.lane_change_length = float(
+            self.get_parameter('lane_change_length_m').value)
+        self.lane_change_approach_length = float(
+            self.get_parameter('lane_change_approach_length_m').value)
+        self.obstacle_pass_distance = float(
+            self.get_parameter('obstacle_pass_distance_m').value)
+        self.obstacle_clearance_shift = float(
+            self.get_parameter('obstacle_clearance_shift_m').value)
+        self.lateral_gain = float(self.get_parameter('lateral_gain').value)
+        self.heading_gain = float(self.get_parameter('heading_gain').value)
+        self.lane_change_heading_gain = float(
+            self.get_parameter('lane_change_heading_gain').value)
+        self.lane_change_settle_heading_gain = float(
+            self.get_parameter('lane_change_settle_heading_gain').value)
+        self.max_angular_speed = float(
+            self.get_parameter('max_angular_speed_rps').value)
+        self.max_lane_follow_angular_speed = float(
+            self.get_parameter('max_lane_follow_angular_speed_rps').value)
+        self.max_angular_acceleration = float(
+            self.get_parameter('max_angular_acceleration_rps2').value)
+        self.min_lane_speed_ratio = float(
+            self.get_parameter('min_lane_speed_ratio').value)
+        self.min_adjacent_confidence = float(
+            self.get_parameter('min_adjacent_confidence').value)
+        control_rate = float(self.get_parameter('control_rate_hz').value)
+        self.last_angular_speed = 0.0
+        self.max_center_offset = (
+            self.lane_width / 2.0
+            - self.robot_width / 2.0
+            - self.lane_boundary_margin
+        )
+        self._validate_parameters(control_rate)
+        self.control_period = 1.0 / control_rate
+
+        self.lane_info = None
+        self.odometry = None
+        self.requested_lane = None
+        self.applied_lane = None
+        self.lane_change = None
+
+        self.publisher = self.create_publisher(
+            Twist, self.get_parameter('cmd_vel_topic').value, 10)
+        self.lane_change_active_publisher = self.create_publisher(
+            Bool, self.get_parameter('lane_change_active_topic').value, 10)
+        self.create_subscription(
+            LaneInfo, self.get_parameter('lane_info_topic').value,
+            self._on_lane_info, 10)
+        self.create_subscription(
+            Odometry, self.get_parameter('odom_topic').value,
+            self._on_odometry, 10)
+        self.create_subscription(
+            Int8, self.get_parameter('target_lane_topic').value,
+            self._on_target_lane, 10)
+        self.timer = self.create_timer(1.0 / control_rate, self._control_step)
+
+    def _validate_parameters(self, control_rate):
+        numeric_parameters = (
+            self.cruise_speed,
+            self.lane_width,
+            self.lane_center_offset_factor,
+            self.robot_width,
+            self.lane_boundary_margin,
+            self.lane_change_length,
+            self.lane_change_approach_length,
+            self.obstacle_pass_distance,
+            self.obstacle_clearance_shift,
+            self.lateral_gain,
+            self.heading_gain,
+            self.lane_change_heading_gain,
+            self.lane_change_settle_heading_gain,
+            self.max_angular_speed,
+            self.max_lane_follow_angular_speed,
+            self.max_angular_acceleration,
+            self.min_lane_speed_ratio,
+            self.min_adjacent_confidence,
+            control_rate,
+        )
+        if not all(math.isfinite(value) for value in numeric_parameters):
+            raise ValueError('lane controller parameters must be finite')
+        if self.cruise_speed <= 0.0:
+            raise ValueError('cruise_speed_mps must be positive')
+        if self.lane_width <= 0.0 or self.robot_width <= 0.0:
+            raise ValueError('lane_width_m and robot_width_m must be positive')
+        if self.robot_width >= self.lane_width:
+            raise ValueError('robot_width_m must be smaller than lane_width_m')
+        if self.lane_boundary_margin < 0.0:
+            raise ValueError('lane_boundary_margin_m must not be negative')
+        if self.max_center_offset <= 0.0:
+            raise ValueError('lane geometry leaves no safe center offset')
+        if abs(self.lane_center_offset) > self.max_center_offset:
+            raise ValueError(
+                'lane_center_offset_factor must keep the target inside '
+                'the safe lane center limits')
+        if self.lane_change_length <= 0.0:
+            raise ValueError('lane_change_length_m must be positive')
+        if not (0.0 < self.lane_change_approach_length
+                < self.obstacle_pass_distance < self.lane_change_length):
+            raise ValueError(
+                'lane-change approach, pass, and total distances must increase')
+        if (self.obstacle_clearance_shift <= 0.0
+                or self.obstacle_clearance_shift > self.lane_width):
+            raise ValueError(
+                'obstacle_clearance_shift_m must be in (0.0, lane_width_m]')
+        if (self.lateral_gain <= 0.0 or self.heading_gain <= 0.0
+                or self.lane_change_heading_gain <= 0.0
+                or self.lane_change_settle_heading_gain <= 0.0):
+            raise ValueError('controller gains must be positive')
+        if (self.max_angular_speed <= 0.0
+                or self.max_lane_follow_angular_speed <= 0.0
+                or self.max_angular_acceleration <= 0.0):
+            raise ValueError('angular speed and acceleration limits must be positive')
+        if self.max_lane_follow_angular_speed > self.max_angular_speed:
+            raise ValueError(
+                'max_lane_follow_angular_speed_rps must not exceed '
+                'max_angular_speed_rps')
+        if not 0.0 <= self.min_adjacent_confidence <= 1.0:
+            raise ValueError('min_adjacent_confidence must be in [0.0, 1.0]')
+        if not 0.0 < self.min_lane_speed_ratio <= 1.0:
+            raise ValueError('min_lane_speed_ratio must be in (0.0, 1.0]')
+        if control_rate <= 0.0:
+            raise ValueError('control_rate_hz must be positive')
+
+    def _on_lane_info(self, message):
+        self.lane_info = message
+        self._try_start_lane_change()
+
+    def _on_odometry(self, message):
+        self.odometry = message
+        self._try_start_lane_change()
+
+    def _on_target_lane(self, message):
+        if message.data not in (0, 1):
+            self.get_logger().error(
+                f'Ignoring invalid target lane value: {message.data}')
+            return
+        if self.requested_lane is None:
+            self.requested_lane = message.data
+            self.applied_lane = message.data
+            return
+        self.requested_lane = message.data
+        self._try_start_lane_change()
+
+    def _try_start_lane_change(self):
+        if (self.requested_lane is None or self.requested_lane == self.applied_lane
+                or self.lane_change is not None or self.lane_info is None
+                or self.odometry is None):
+            return
+
+        if self.requested_lane == 1:
+            lane_detected = self.lane_info.left_adjacent_lane_detected
+            lane_offset = self.lane_info.left_adjacent_lateral_offset
+            confidence = self.lane_info.left_adjacent_confidence
+        else:
+            lane_detected = self.lane_info.right_adjacent_lane_detected
+            lane_offset = self.lane_info.right_adjacent_lateral_offset
+            confidence = self.lane_info.right_adjacent_confidence
+
+        if (not self.lane_info.lane_detected or not lane_detected
+                or confidence < self.min_adjacent_confidence
+                or abs(lane_offset) < self.obstacle_clearance_shift
+                or (self.requested_lane == 1 and lane_offset <= 0.0)
+                or (self.requested_lane == 0 and lane_offset >= 0.0)):
+            return
+
+        pose = self.odometry.pose.pose
+        yaw = self._yaw_from_quaternion(pose.orientation)
+        lane_center_offset = self.lane_center_offset
+        max_shift = self.lane_width + self.max_center_offset
+        lateral_shift = max(
+            -max_shift,
+            min(max_shift, float(lane_offset) + lane_center_offset),
+        )
+        self.lane_change = {
+            'start_x': pose.position.x,
+            'start_y': pose.position.y,
+            'start_yaw': yaw,
+            'lateral_shift': lateral_shift,
+        }
+        self.applied_lane = self.requested_lane
+        self._publish_lane_change_active(True)
+        self.get_logger().info(
+            f'Starting smooth lane change to '
+            f'{"left" if self.applied_lane == 1 else "right"}')
+
+    def _control_step(self):
+        command = Twist()
+        if self.odometry is None:
+            self.publisher.publish(command)
+            self.last_angular_speed = 0.0
+            return
+
+        if self.lane_change is not None:
+            angular_speed = self._track_lane_change()
+            if angular_speed is not None:
+                command.linear.x = self.cruise_speed
+                command.angular.z = self._limit_angular_speed(angular_speed)
+                self.publisher.publish(command)
+                return
+
+        if self.lane_info is None:
+            self.publisher.publish(command)
+            self.last_angular_speed = 0.0
+            return
+
+        lane_estimate = nearest_lane_estimate(
+            self.lane_info,
+            self.min_adjacent_confidence,
+        )
+        if lane_estimate is None:
+            self.publisher.publish(command)
+            self.last_angular_speed = 0.0
+            return
+
+        lane_offset, heading_error = lane_estimate
+        lane_offset = lane_centering_error(
+            lane_offset,
+            self.lane_width,
+            self.lane_center_offset_factor,
+        )
+        lane_speed = lane_follow_speed(
+            self.cruise_speed,
+            lane_offset,
+            self.max_center_offset,
+            self.min_lane_speed_ratio,
+        )
+        angular_speed = lane_follow_angular_speed(
+            lane_speed,
+            lane_offset,
+            heading_error,
+            self.lateral_gain,
+            self.heading_gain,
+            self.max_lane_follow_angular_speed,
+        )
+        command.linear.x = lane_speed
+        command.angular.z = self._limit_angular_speed(angular_speed)
+        self.publisher.publish(command)
+
+    def _track_lane_change(self):
+        pose = self.odometry.pose.pose
+        change = self.lane_change
+        start_yaw = change['start_yaw']
+        dx = pose.position.x - change['start_x']
+        dy = pose.position.y - change['start_y']
+        progress = (dx * math.cos(start_yaw) + dy * math.sin(start_yaw))
+
+        lateral_position = -dx * math.sin(start_yaw) + dy * math.cos(start_yaw)
+        desired_lateral, desired_heading = obstacle_avoidance_reference(
+            progress,
+            change['lateral_shift'],
+            self.obstacle_clearance_shift,
+            self.lane_change_approach_length,
+            self.obstacle_pass_distance,
+            self.lane_change_length,
+        )
+        lateral_error = desired_lateral - lateral_position
+        current_yaw = self._yaw_from_quaternion(pose.orientation)
+        desired_yaw = start_yaw + desired_heading
+        heading_error = self._wrap_angle(desired_yaw - current_yaw)
+        if lane_change_settled(progress, self.lane_change_length):
+            self.lane_change = None
+            self.last_angular_speed = 0.0
+            self.get_logger().info(
+                'Quintic lane change complete; resuming lane tracking')
+            self._publish_lane_change_active(False)
+            self._try_start_lane_change()
+            return None
+
+        heading_gain = lane_change_heading_gain(
+            progress,
+            self.obstacle_pass_distance,
+            self.lane_change_length,
+            self.lane_change_heading_gain,
+            self.lane_change_settle_heading_gain,
+        )
+        angular_speed = self.cruise_speed * (
+            heading_gain * heading_error
+            + math.atan2(
+                self.lateral_gain * lateral_error,
+                self.cruise_speed,
+            )
+        )
+        return angular_speed
+
+    def _publish_lane_change_active(self, active):
+        message = Bool()
+        message.data = active
+        self.lane_change_active_publisher.publish(message)
+
+    def _limit_angular_speed(self, angular_speed):
+        self.last_angular_speed = rate_limited_angular_speed(
+            angular_speed,
+            self.last_angular_speed,
+            self.max_angular_speed,
+            self.max_angular_acceleration,
+            self.control_period,
+        )
+        return self.last_angular_speed
+
+    @staticmethod
+    def _yaw_from_quaternion(orientation):
+        return math.atan2(
+            2.0 * (orientation.w * orientation.z
+                   + orientation.x * orientation.y),
+            1.0 - 2.0 * (orientation.y ** 2 + orientation.z ** 2),
+        )
+
+    @staticmethod
+    def _wrap_angle(angle):
+        return math.atan2(math.sin(angle), math.cos(angle))
 
 
 def main(args=None):

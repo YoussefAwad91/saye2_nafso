@@ -2,60 +2,60 @@
 # project (and later by the hardware drivers), so keep them stable.
 
 # --- time ---
-- ros_topic_name: "clock"
-  gz_topic_name: "clock"
-  ros_type_name: "rosgraph_msgs/msg/Clock"
-  gz_type_name: "gz.msgs.Clock"
-  direction: GZ_TO_ROS
+- ros_topic_name: "clock"                         # ROS topic exposed to other nodes.
+  gz_topic_name: "clock"                           # Gazebo topic to bridge.
+  ros_type_name: "rosgraph_msgs/msg/Clock"         # ROS message type.
+  gz_type_name: "gz.msgs.Clock"                    # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
 # --- actuation ---
-- ros_topic_name: "cmd_vel"
-  gz_topic_name: "cmd_vel"
-  ros_type_name: "geometry_msgs/msg/Twist"
-  gz_type_name: "gz.msgs.Twist"
-  direction: ROS_TO_GZ
+- ros_topic_name: "cmd_vel"                       # ROS topic exposed to other nodes.
+  gz_topic_name: "cmd_vel"                         # Gazebo topic to bridge.
+  ros_type_name: "geometry_msgs/msg/Twist"          # ROS message type.
+  gz_type_name: "gz.msgs.Twist"                    # Gazebo message type.
+  direction: ROS_TO_GZ                             # Data flows from ROS to Gazebo.
 
 # --- odometry / TF / wheel encoders ---
-- ros_topic_name: "odom"
-  gz_topic_name: "odom"
-  ros_type_name: "nav_msgs/msg/Odometry"
-  gz_type_name: "gz.msgs.Odometry"
-  direction: GZ_TO_ROS
+- ros_topic_name: "odom"                          # ROS topic exposed to other nodes.
+  gz_topic_name: "odom"                            # Gazebo topic to bridge.
+  ros_type_name: "nav_msgs/msg/Odometry"            # ROS message type.
+  gz_type_name: "gz.msgs.Odometry"                 # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-- ros_topic_name: "tf"
-  gz_topic_name: "tf"
-  ros_type_name: "tf2_msgs/msg/TFMessage"
-  gz_type_name: "gz.msgs.Pose_V"
-  direction: GZ_TO_ROS
+- ros_topic_name: "tf"                            # ROS topic exposed to other nodes.
+  gz_topic_name: "tf"                              # Gazebo topic to bridge.
+  ros_type_name: "tf2_msgs/msg/TFMessage"          # ROS message type.
+  gz_type_name: "gz.msgs.Pose_V"                   # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-- ros_topic_name: "joint_states"
-  gz_topic_name: "joint_states"
-  ros_type_name: "sensor_msgs/msg/JointState"
-  gz_type_name: "gz.msgs.Model"
-  direction: GZ_TO_ROS
+- ros_topic_name: "joint_states"                  # ROS topic exposed to other nodes.
+  gz_topic_name: "joint_states"                    # Gazebo topic to bridge.
+  ros_type_name: "sensor_msgs/msg/JointState"      # ROS message type.
+  gz_type_name: "gz.msgs.Model"                    # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
 # --- sensors ---
-- ros_topic_name: "imu/data"
-  gz_topic_name: "imu/data"
-  ros_type_name: "sensor_msgs/msg/Imu"
-  gz_type_name: "gz.msgs.IMU"
-  direction: GZ_TO_ROS
+- ros_topic_name: "imu/data"                      # ROS topic exposed to other nodes.
+  gz_topic_name: "imu/data"                        # Gazebo topic to bridge.
+  ros_type_name: "sensor_msgs/msg/Imu"             # ROS message type.
+  gz_type_name: "gz.msgs.IMU"                      # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-- ros_topic_name: "camera/image_raw"
-  gz_topic_name: "camera/image_raw"
-  ros_type_name: "sensor_msgs/msg/Image"
-  gz_type_name: "gz.msgs.Image"
-  direction: GZ_TO_ROS
+- ros_topic_name: "camera/image_raw"              # ROS topic exposed to other nodes.
+  gz_topic_name: "camera/image_raw"                # Gazebo topic to bridge.
+  ros_type_name: "sensor_msgs/msg/Image"           # ROS message type.
+  gz_type_name: "gz.msgs.Image"                    # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-- ros_topic_name: "camera/camera_info"
-  gz_topic_name: "camera/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
-  direction: GZ_TO_ROS
+- ros_topic_name: "camera/camera_info"            # ROS topic exposed to other nodes.
+  gz_topic_name: "camera/camera_info"              # Gazebo topic to bridge.
+  ros_type_name: "sensor_msgs/msg/CameraInfo"      # ROS message type.
+  gz_type_name: "gz.msgs.CameraInfo"               # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
 # Raw ultrasonic rays; scripts/scan_to_range.py turns this into /ultrasonic/range
-- ros_topic_name: "ultrasonic/scan"
-  gz_topic_name: "ultrasonic/scan"
-  ros_type_name: "sensor_msgs/msg/LaserScan"
-  gz_type_name: "gz.msgs.LaserScan"
-  direction: GZ_TO_ROS
+- ros_topic_name: "ultrasonic/scan"               # ROS topic exposed to other nodes.
+  gz_topic_name: "ultrasonic/scan"                 # Gazebo topic to bridge.
+  ros_type_name: "sensor_msgs/msg/LaserScan"       # ROS message type.
+  gz_type_name: "gz.msgs.LaserScan"                # Gazebo message type.
+  direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.

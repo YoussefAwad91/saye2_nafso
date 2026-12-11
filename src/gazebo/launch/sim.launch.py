@@ -37,6 +37,7 @@ def launch_setup(context, *args, **kwargs):
 
     world = os.path.join(gz_share, 'worlds', world_file)
     bridge_cfg = os.path.join(gz_share, 'config', 'bridge.yaml')
+    params_file = os.path.join(gz_share, 'config', 'sim_params.yaml')
     xacro_file = os.path.join(desc_share, 'urdf', 'robot.urdf.xacro')
     rviz_cfg = os.path.join(desc_share, 'rviz', 'robot.rviz')
     adapter = os.path.join(gz_share, 'scripts', 'scan_to_range.py')
@@ -51,7 +52,7 @@ def launch_setup(context, *args, **kwargs):
 
     robot_state_publisher = Node(
         package='robot_state_publisher', executable='robot_state_publisher',
-        parameters=[{'robot_description': robot_description, 'use_sim_time': True}],
+        parameters=[params_file, {'robot_description': robot_description}],
         output='screen')
 
     spawn = Node(
@@ -61,17 +62,37 @@ def launch_setup(context, *args, **kwargs):
 
     bridge = Node(
         package='ros_gz_bridge', executable='parameter_bridge', output='screen',
-        parameters=[{'config_file': bridge_cfg, 'use_sim_time': True}])
+        parameters=[params_file, {'config_file': bridge_cfg}])
+
+    lane_detector = Node(
+        package='perception', executable='lane_detector_node', output='screen',
+        parameters=[params_file])
+
+    obstacle_detector = Node(
+        package='perception', executable='obstacle_detector_node', output='screen',
+        parameters=[params_file])
+
+    lane_controller = Node(
+        package='control', executable='lane_controller_node', output='screen',
+        parameters=[params_file])
+
+    mission_manager = Node(
+        package='control', executable='mission_manager_node', output='screen',
+        parameters=[params_file])
 
     # Run as a plain script so it works even if the file has no execute bit (Windows mounts).
     ultrasonic_adapter = ExecuteProcess(cmd=['python3', adapter], output='screen')
 
     rviz = Node(
         package='rviz2', executable='rviz2', arguments=['-d', rviz_cfg],
-        parameters=[{'use_sim_time': True}], output='screen',
+        parameters=[params_file], output='screen',
         condition=IfCondition(LaunchConfiguration('rviz')))
 
-    return [gazebo, robot_state_publisher, spawn, bridge, ultrasonic_adapter, rviz]
+    return [
+        gazebo, robot_state_publisher, spawn, bridge,
+        ultrasonic_adapter, lane_detector, obstacle_detector,
+        lane_controller, mission_manager, rviz,
+    ]
 
 
 def generate_launch_description():

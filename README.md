@@ -228,7 +228,7 @@ Usage from any of those packages:
 from kinematics.diff_drive import ...
 ```
 
-**Single source of truth for dimensions:** wheel radius and track width appear in the URDF/SDF, the Gazebo `DiffDrive` plugin, `params.yaml`, and the Python model. Treat `bringup/config/params.yaml` as the source of truth and check that the URDF and plugin values match it, otherwise simulated odometry and the code's equations will disagree.
+**Single source of truth for robot geometry:** `description/config/robot_params.yaml` supplies the Xacro model and Gazebo `DiffDrive` plugin, including wheel radius and track width. Keep any hardware kinematics configuration aligned with these values so odometry and control calculations use the same geometry.
 
 ### 5.2 `description` (robot model)
 
@@ -289,7 +289,7 @@ Add to `src/gazebo/package.xml` (before `<export>`):
 | `worlds/task2_two_lane.sdf` | 10 m, two 40 cm lanes, obstacles at 4 m (right) and 8 m (left) |
 | `models/` | Tape texture, box/bag obstacle models |
 | `config/bridge.yaml` | `ros_gz_bridge` topic mappings |
-| `launch/sim.launch.py` | Starts Gazebo, spawns the robot, starts the bridge |
+| `launch/sim.launch.py` | Starts Gazebo, the bridge, lane/obstacle detection, mission manager, and lane controller |
 
 **Note:** Gazebo only finds custom models if `GZ_SIM_RESOURCE_PATH` includes `models/`. Set it in the launch file with `SetEnvironmentVariable` when the world is built.
 
@@ -455,32 +455,29 @@ Add to `src/bringup/package.xml` (before `<export>`):
 | `launch/sim_task2.launch.py` | Simulation, Task 2 |
 | `launch/hw_task1.launch.py` | Real robot, Task 1 |
 | `launch/hw_task2.launch.py` | Real robot, Task 2 |
-| `config/params.yaml` | All node parameters (gains, thresholds, lane geometry) |
+| `config/params.yaml` | Hardware/default ROS node parameters (gains, thresholds, lane geometry) |
 
-Starter `config/params.yaml` (keys must match node names; values are placeholders to tune):
+### Parameter files
 
-```yaml
-lane_detector_node:
-  ros__parameters:
-    lane_width_m: 0.40
-    # TODO: HSV/threshold values, ROI, camera calibration
+All configurable parameters for the implemented ROS nodes are declared without
+source-code defaults. Supply a parameter file when launching a node; missing
+required parameters fail at startup rather than silently using a fallback.
+Each YAML parameter has an inline comment describing its purpose.
 
-obstacle_detector_node:
-  ros__parameters:
-    detection_range_m: 0.5     # TODO: tune
-    # TODO: filtering parameters
+| File | Contents and use |
+|---|---|
+| [`src/bringup/config/params.yaml`](src/bringup/config/params.yaml) | Hardware/default values for lane detection, obstacle detection, lane control, and mission management. Uses wall time. |
+| [`src/gazebo/config/sim_params.yaml`](src/gazebo/config/sim_params.yaml) | Simulation values for the same nodes, plus simulated time. Loaded by `gazebo sim.launch.py`. |
+| [`src/description/config/robot_params.yaml`](src/description/config/robot_params.yaml) | Robot dimensions, masses, wheel/caster geometry, and sensor transforms/characteristics consumed by the Xacro model. |
+| [`src/gazebo/config/bridge.yaml`](src/gazebo/config/bridge.yaml) | Gazebo/ROS topic, message-type, and direction mappings for `ros_gz_bridge`. |
 
-lane_controller_node:
-  ros__parameters:
-    kp: 0.0                    # TODO: tune
-    ki: 0.0
-    kd: 0.0
-    cruise_speed_mps: 0.0
+`src/bringup/config/params.yaml` and `src/gazebo/config/sim_params.yaml` use
+ROS node names as their top-level keys. For a manually launched node, pass its
+configuration explicitly, for example:
 
-mission_manager_node:
-  ros__parameters:
-    start_lane: right
-    # TODO: switching thresholds
+```bash
+ros2 run perception lane_detector_node --ros-args \
+  --params-file src/bringup/config/params.yaml
 ```
 
 ---
@@ -536,14 +533,26 @@ rviz2              # RViz window should open
 | `bringup` | [ ] | [ ] | n/a | |
 | `amr_kinematics` | [ ] | [ ] | n/a | Imports from Python; unit tests pass |
 
-### 6.5 Running (once code exists)
+### 6.5 Running the simulation
 
 ```bash
-ros2 launch bringup sim_task1.launch.py
-ros2 launch bringup sim_task2.launch.py
-ros2 launch bringup hw_task1.launch.py
-ros2 launch bringup hw_task2.launch.py
+ros2 launch gazebo sim.launch.py task:=1
+ros2 launch gazebo sim.launch.py task:=2
 ```
+
+Task 2 starts in the right lane, changes to the left when the first obstacle is
+detected, and changes back when the next obstacle blocks the left lane. Lane
+changes use a continuous quintic S-curve; the simulator loads the node settings
+from `gazebo/config/sim_params.yaml`. The longer trajectory, angular speed and
+acceleration limits, and speed reduction near lane edges keep the manoeuvre
+gentle and leave clearance for the robot body. It holds a 0.30 m lateral clearance while alongside an obstacle, then settles
+into the destination lane.
+The lane-speed floor avoids crawling during that settle, while a separate
+lane-change heading gain returns the robot to straight-ahead orientation.
+After the quintic lane-change path completes, the controller resumes lane
+tracking with heading correction. `lane_center_offset_factor` in either node
+parameter file sets the desired robot offset as a signed fraction of lane
+width (positive is left, negative is right); `0.0` targets the lane center.
 
 ---
 
@@ -553,15 +562,20 @@ Topic names are the contract between packages. Keep them identical in simulation
 
 | Node | Subscribes | Publishes |
 |---|---|---|
-| `lane_detector_node` | `/camera/image_raw` (`sensor_msgs/Image`) | `/perception/lane_info` (`interfaces/LaneInfo`) |
-| `obstacle_detector_node` | `/ultrasonic/range` (`sensor_msgs/Range`) | `/perception/obstacle` (`interfaces/ObstacleInfo`) |
+| `lane_detector_node` | `/camera/image_raw` (`sensor_msgs/Image`) | `/lane_info` (`interfaces/LaneInfo`) |
+| `obstacle_detector_node` | `/ultrasonic/range` (`sensor_msgs/Range`) | `/obstacle_info` (`interfaces/ObstacleInfo`) |
 | `localization_node` | `/odom` (`nav_msgs/Odometry`), `/imu/data` (`sensor_msgs/Imu`) | `/state/pose` (`geometry_msgs/PoseStamped`) |
-| `mission_manager_node` | `/perception/obstacle`, `/state/pose` | `/control/target_lane` (`std_msgs/Int8`, proposed: 0 = right, 1 = left) |
-| `lane_controller_node` | `/perception/lane_info`, `/state/pose`, `/control/target_lane` | `/cmd_vel` (`geometry_msgs/Twist`) |
+| `mission_manager_node` | `/lane_info`, `/obstacle_info`, `/lane_change_active` | `/target_lane` (`std_msgs/Int8`: 0 = right, 1 = left) |
+| `lane_controller_node` | `/lane_info`, `/odom`, `/target_lane` | `/cmd_vel` (`geometry_msgs/Twist`), `/lane_change_active` (`std_msgs/Bool`) |
 
 Hardware-only nodes (`hardware`) publish `/camera/image_raw`, `/ultrasonic/range`, `/imu/data`, `/odom` and subscribe to `/cmd_vel`. In simulation, `ros_gz_bridge` provides these same topics.
 
-All topic names, the `/control/target_lane` encoding, and the message definitions are proposals. Agree on them as a team before implementing, then treat them as fixed.
+Lane-change requests are accepted only when the current lane and the requested
+adjacent lane have confident detections. The mission manager latches each
+obstacle until several clear readings arrive and the robot has moved 2.2 m from
+the switch, avoiding repeated lane toggles while the obstacle remains nearby.
+During ordinary lane following, speed tapers near the lane boundary based on
+the configured lane width, robot width, and clearance margin.
 
 ### Simulation sensor notes
 
@@ -578,7 +592,7 @@ All topic names, the `/control/target_lane` encoding, and the message definition
 | Sensor/actuator source | Gazebo + `ros_gz_bridge` | `hardware` nodes |
 | Launch | `sim_task*.launch.py` | `hw_task*.launch.py` |
 | Algorithms (`perception`, `localization`, `control`) | Same code | Same code |
-| Parameters | `bringup/config/params.yaml` | Same file, retuned values |
+| Parameters | `gazebo/config/sim_params.yaml` | `bringup/config/params.yaml` |
 
 ---
 

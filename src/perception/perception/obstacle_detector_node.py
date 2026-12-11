@@ -1,13 +1,54 @@
-"""ObstacleDetectorNode: TODO describe what this node does."""
+"""Publish forward obstacle detections from the ultrasonic range sensor."""
+
+import math
 
 import rclpy
+from interfaces.msg import ObstacleInfo
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Range
+
+
+def _interpret_range(distance, min_range, max_range, detection_range):
+    """Return whether a valid range is within detection range and its distance."""
+    valid = math.isfinite(distance) and min_range <= distance <= max_range
+    return (
+        valid and distance <= detection_range,
+        float(distance) if valid else float('inf'),
+    )
 
 
 class ObstacleDetectorNode(Node):
+    """Convert ultrasonic range readings into obstacle detections."""
+
     def __init__(self):
         super().__init__('obstacle_detector_node')
-        # TODO: declare parameters, create subscribers/publishers/timers here
+        self.declare_parameter('range_topic')
+        self.declare_parameter('obstacle_info_topic')
+        self.declare_parameter('detection_range_m')
+        self.detection_range_m = self.get_parameter('detection_range_m').value
+        if self.detection_range_m <= 0.0:
+            raise ValueError('detection_range_m must be positive')
+
+        range_topic = self.get_parameter('range_topic').value
+        obstacle_info_topic = self.get_parameter('obstacle_info_topic').value
+        self.publisher = self.create_publisher(ObstacleInfo, obstacle_info_topic, 10)
+        self.subscription = self.create_subscription(
+            Range, range_topic, self._on_range, qos_profile_sensor_data)
+
+    def _on_range(self, range_msg):
+        detected, distance = _interpret_range(
+            float(range_msg.range),
+            range_msg.min_range,
+            range_msg.max_range,
+            self.detection_range_m,
+        )
+
+        obstacle_info = ObstacleInfo()
+        obstacle_info.header = range_msg.header
+        obstacle_info.detected = detected
+        obstacle_info.distance = distance
+        self.publisher.publish(obstacle_info)
 
 
 def main(args=None):

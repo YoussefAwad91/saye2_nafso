@@ -10,8 +10,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
-                            IncludeLaunchDescription, OpaqueFunction)
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+                            OpaqueFunction, Shutdown)
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -33,7 +32,6 @@ def launch_setup(context, *args, **kwargs):
 
     gz_share = get_package_share_directory('gazebo')
     desc_share = get_package_share_directory('description')
-    ros_gz_sim_share = get_package_share_directory('ros_gz_sim')
 
     world = os.path.join(gz_share, 'worlds', world_file)
     bridge_cfg = os.path.join(gz_share, 'config', 'bridge.yaml')
@@ -47,10 +45,15 @@ def launch_setup(context, *args, **kwargs):
     robot_description = ParameterValue(
         Command([FindExecutable(name='xacro'), ' ', xacro_file]), value_type=str)
 
-    gazebo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(ros_gz_sim_share, 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': f'-r ' + ('-s --headless-rendering ' if headless else '') + world, 'on_exit_shutdown': 'true'}.items())
+    # Track Gazebo itself: a shell wrapper can exit while its children survive SIGINT.
+    gazebo = ExecuteProcess(
+        cmd=[FindExecutable(name='gz'), 'sim', '-r']
+            + (['-s', '--headless-rendering'] if headless else [])
+            + [world, '--force-version', '8'],
+        additional_env={'GZ_SIM_SYSTEM_PLUGIN_PATH': os.pathsep.join([
+            os.environ.get('GZ_SIM_SYSTEM_PLUGIN_PATH', ''),
+            os.environ.get('LD_LIBRARY_PATH', '')])},
+        name='gazebo', output='screen', on_exit=Shutdown())
 
     robot_state_publisher = Node(
         package='robot_state_publisher', executable='robot_state_publisher',

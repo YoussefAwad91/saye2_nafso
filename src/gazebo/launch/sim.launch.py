@@ -11,7 +11,6 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
                             IncludeLaunchDescription, OpaqueFunction)
-from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
@@ -22,13 +21,14 @@ TASKS = {
     '1': ('task1_lane.sdf', 0.15, 0.0, 0.0),        # centre of the single lane
     '2': ('task2_two_lane.sdf', 0.15, -0.20, 0.0),  # centre of the RIGHT lane
 }
-SPAWN_Z = 0.04  # base_link sits 0.035 m above ground (wheel radius)
+SPAWN_Z = 0.049  # Includes a small initial drop onto the 43.5 mm wheels.
 
 
 def launch_setup(context, *args, **kwargs):
     task = LaunchConfiguration('task').perform(context)
     if task not in TASKS:
         raise RuntimeError(f"task must be one of {list(TASKS)}, got '{task}'")
+    headless = LaunchConfiguration('headless').perform(context) == 'true'
     world_file, x, y, yaw = TASKS[task]
 
     gz_share = get_package_share_directory('gazebo')
@@ -50,7 +50,7 @@ def launch_setup(context, *args, **kwargs):
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(ros_gz_sim_share, 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': f'-r {world}', 'on_exit_shutdown': 'true'}.items())
+        launch_arguments={'gz_args': f'-r ' + ('-s --headless-rendering ' if headless else '') + world, 'on_exit_shutdown': 'true'}.items())
 
     robot_state_publisher = Node(
         package='robot_state_publisher', executable='robot_state_publisher',
@@ -84,7 +84,7 @@ def launch_setup(context, *args, **kwargs):
 
     localization = Node(
         package='localization', executable='localization_node',
-        output='screen', parameters=[params_file])
+        output='screen', parameters=[params_file, {'initial_x': x, 'initial_y': y, 'initial_yaw': yaw}])
 
     localization_state_publisher = Node(
         package='robot_state_publisher', executable='robot_state_publisher',
@@ -98,10 +98,12 @@ def launch_setup(context, *args, **kwargs):
 
     mission_manager = Node(
         package='control', executable='mission_manager_node', output='screen',
-        parameters=[params_file])
+        parameters=[params_file, {'required_switches': 2 if task == '2' else 0}])
 
     # Run as a plain script so it works even if the file has no execute bit (Windows mounts).
-    ultrasonic_adapter = ExecuteProcess(cmd=['python3', adapter], output='screen')
+    noise_args = ['--ros-args', '--params-file', params_file, '-p', 'noisy:=' + LaunchConfiguration('noisy').perform(context), '-p', 'seed:=' + LaunchConfiguration('seed').perform(context)]
+    ultrasonic_adapter = ExecuteProcess(cmd=['python3', adapter] + noise_args, output='screen')
+    sensor_adapter = ExecuteProcess(cmd=['python3', os.path.join(gz_share, 'scripts', 'sensor_noise_adapter.py')] + noise_args, output='screen')
     wheel_command_bridge = ExecuteProcess(
         cmd=[
             'python3', wheel_command_adapter, '--ros-args',
@@ -111,23 +113,35 @@ def launch_setup(context, *args, **kwargs):
 
     rviz = Node(
         package='rviz2', executable='rviz2', arguments=['-d', rviz_cfg],
-        parameters=[params_file], output='screen',
-        condition=IfCondition(LaunchConfiguration('rviz')))
+        parameters=[params_file], output='screen')
+
+    viewers = []
+    if not headless:
+        if LaunchConfiguration('rviz').perform(context) == 'true':
+            viewers.append(rviz)
+        if LaunchConfiguration('camera').perform(context) == 'true':
+            viewers.append(Node(package='rqt_image_view', executable='rqt_image_view',
+                                arguments=['/camera/image_raw'], output='screen'))
 
     return [
         gazebo, robot_state_publisher, localization_state_publisher,
         spawn, bridge,
-        ultrasonic_adapter, lane_detector, obstacle_detector,
+        sensor_adapter, ultrasonic_adapter, lane_detector, obstacle_detector,
         lane_controller, mission_manager, diff_drive_controller,
-        wheel_command_bridge, localization, rviz,
-    ]
+        wheel_command_bridge, localization,
+    ] + viewers
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('task', default_value='1', choices=list(TASKS),
                               description='1 = single lane, 2 = two lanes with obstacles'),
-        DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false'],
+        DeclareLaunchArgument('noisy', default_value='true', choices=['true', 'false']),
+        DeclareLaunchArgument('seed', default_value='21'),
+        DeclareLaunchArgument('headless', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('camera', default_value='true', choices=['true', 'false'],
+                              description='Open the robot camera viewer (GUI only)'),
+        DeclareLaunchArgument('rviz', default_value='true', choices=['true', 'false'],
                               description='Also open RViz'),
         OpaqueFunction(function=launch_setup),
     ])

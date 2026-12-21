@@ -94,6 +94,12 @@ class LaneControllerNode(Node):
         self._validate_parameters(control_rate)
         self.control_period = 1.0 / control_rate
 
+        self.mission_stop = True
+        self.stop_stamp = None
+        self.lane_stamp = None
+        self.settled_samples = 0
+        self.failed = False
+        self.create_subscription(Bool, 'mission_stop', self._on_stop, 10)
         self.lane_info = None
         self.odometry = None
         self.requested_lane = None
@@ -182,7 +188,12 @@ class LaneControllerNode(Node):
         if control_rate <= 0.0:
             raise ValueError('control_rate_hz must be positive')
 
+    def _on_stop(self, message):
+        self.mission_stop = message.data
+        self.stop_stamp = self.get_clock().now().nanoseconds * 1e-9
+
     def _on_lane_info(self, message):
+        self.lane_stamp = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
         self.lane_info = message
         self._try_start_lane_change()
 
@@ -233,6 +244,7 @@ class LaneControllerNode(Node):
             min(max_shift, float(lane_offset) + lane_center_offset),
         )
         self.lane_change = {
+            'start_time': self.get_clock().now().nanoseconds * 1e-9,
             'start_x': pose.position.x,
             'start_y': pose.position.y,
             'start_yaw': yaw,
@@ -246,15 +258,23 @@ class LaneControllerNode(Node):
 
     def _control_step(self):
         command = Twist()
-        if self.odometry is None:
+        now = self.get_clock().now().nanoseconds * 1e-9
+        odom_stamp = None if self.odometry is None else (self.odometry.header.stamp.sec + self.odometry.header.stamp.nanosec * 1e-9)
+        if (self.mission_stop or self.failed or self.stop_stamp is None
+                or not 0 <= now - self.stop_stamp <= .5
+                or odom_stamp is None or not 0 <= now - odom_stamp <= .3
+                or self.lane_stamp is None or not 0 <= now - self.lane_stamp <= .5):
             self.publisher.publish(command)
             self.last_angular_speed = 0.0
             return
 
         if self.lane_change is not None:
             angular_speed = self._track_lane_change()
+            if self.failed:
+                self.publisher.publish(command)
+                return
             if angular_speed is not None:
-                command.linear.x = self.cruise_speed
+                command.linear.x = self._speed_feedback(self.cruise_speed)
                 command.angular.z = self._limit_angular_speed(angular_speed)
                 self.publisher.publish(command)
                 return
@@ -293,9 +313,15 @@ class LaneControllerNode(Node):
             self.heading_gain,
             self.max_lane_follow_angular_speed,
         )
-        command.linear.x = lane_speed
+        command.linear.x = self._speed_feedback(lane_speed)
         command.angular.z = self._limit_angular_speed(angular_speed)
         self.publisher.publish(command)
+
+    def _speed_feedback(self, reference):
+        measured = self.odometry.twist.twist.linear.x
+        if not math.isfinite(measured):
+            return 0.
+        return max(0., min(self.cruise_speed * 1.2, reference + .4 * (reference - measured)))
 
     def _track_lane_change(self):
         pose = self.odometry.pose.pose
@@ -318,7 +344,15 @@ class LaneControllerNode(Node):
         current_yaw = self._yaw_from_quaternion(pose.orientation)
         desired_yaw = start_yaw + desired_heading
         heading_error = self._wrap_angle(desired_yaw - current_yaw)
-        if lane_change_settled(progress, self.lane_change_length):
+        settled = (lane_change_settled(progress, self.lane_change_length)
+                   and abs(lateral_error) <= .025 and abs(heading_error) <= .06)
+        self.settled_samples = self.settled_samples + 1 if settled else 0
+        elapsed = self.get_clock().now().nanoseconds * 1e-9 - change['start_time']
+        if progress > self.lane_change_length + .8 or elapsed > 25.:
+            self.failed = True
+            self.get_logger().error('Lane change failed to settle; latched stop')
+            return None
+        if self.settled_samples >= 5:
             self.lane_change = None
             # NOTE: last_angular_speed is intentionally NOT reset here.
             self.get_logger().info(

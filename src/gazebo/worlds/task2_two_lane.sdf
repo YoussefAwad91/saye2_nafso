@@ -58,8 +58,8 @@
       <static>true</static>
       <link name="link">
         <visual name="tape_right_edge">
-          <pose>5.0 -0.4 0.001 0 0 0</pose>
-          <geometry><box><size>10.0 0.02 0.002</size></box></geometry>
+          <pose>5.5 -0.4 0.001 0 0 0</pose>
+          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>
@@ -67,8 +67,8 @@
           </material>
         </visual>
         <visual name="tape_centre">
-          <pose>5.0 0.0 0.001 0 0 0</pose>
-          <geometry><box><size>10.0 0.02 0.002</size></box></geometry>
+          <pose>5.5 0.0 0.001 0 0 0</pose>
+          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>
@@ -76,8 +76,8 @@
           </material>
         </visual>
         <visual name="tape_left_edge">
-          <pose>5.0 0.4 0.001 0 0 0</pose>
-          <geometry><box><size>10.0 0.02 0.002</size></box></geometry>
+          <pose>5.5 0.4 0.001 0 0 0</pose>
+          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>

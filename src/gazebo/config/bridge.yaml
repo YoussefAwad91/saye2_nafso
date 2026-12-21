@@ -22,7 +22,7 @@
   direction: ROS_TO_GZ                             # Data flows from ROS to Gazebo.
 
 # --- odometry / TF / wheel encoders ---
-- ros_topic_name: "odom"                          # ROS topic exposed to other nodes.
+- ros_topic_name: "evaluation/ground_truth"                          # ROS topic exposed to other nodes.
   gz_topic_name: "odom"                            # Gazebo topic to bridge.
   ros_type_name: "nav_msgs/msg/Odometry"            # ROS message type.
   gz_type_name: "gz.msgs.Odometry"                 # Gazebo message type.
@@ -34,14 +34,14 @@
   gz_type_name: "gz.msgs.Pose_V"                   # Gazebo message type.
   direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
-- ros_topic_name: "joint_states"                  # ROS topic exposed to other nodes.
+- ros_topic_name: "simulation/raw_joint_states"                  # ROS topic exposed to other nodes.
   gz_topic_name: "joint_states"                    # Gazebo topic to bridge.
   ros_type_name: "sensor_msgs/msg/JointState"      # ROS message type.
   gz_type_name: "gz.msgs.Model"                    # Gazebo message type.
   direction: GZ_TO_ROS                             # Data flows from Gazebo to ROS.
 
 # --- sensors ---
-- ros_topic_name: "imu/data"                      # ROS topic exposed to other nodes.
+- ros_topic_name: "simulation/raw_imu"                      # ROS topic exposed to other nodes.
   gz_topic_name: "imu/data"                        # Gazebo topic to bridge.
   ros_type_name: "sensor_msgs/msg/Imu"             # ROS message type.
   gz_type_name: "gz.msgs.IMU"                      # Gazebo message type.

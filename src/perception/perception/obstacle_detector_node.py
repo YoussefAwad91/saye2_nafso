@@ -47,7 +47,8 @@ class ObstacleDetectorNode(Node):
         obstacle_info = ObstacleInfo()
         obstacle_info.header = range_msg.header
         obstacle_info.detected = detected
-        obstacle_info.distance = distance
+        # Preserve invalid status; +inf means a valid clear/out-of-range return.
+        obstacle_info.distance = float('nan') if math.isnan(range_msg.range) else distance
         self.publisher.publish(obstacle_info)
 
 

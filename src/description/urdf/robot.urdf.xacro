@@ -19,16 +19,16 @@
   <!-- ===================== Chassis ===================== -->
   <link name="${BASE}">
     <visual>
-      <origin xyz="0 0 ${B['z_offset']}"/>
+      <origin xyz="${B['x_offset']} 0 ${B['z_offset']}"/>
       <geometry><box size="${B['length']} ${B['width']} ${B['height']}"/></geometry>
       <material name="chassis_mat"/>
     </visual>
     <collision>
-      <origin xyz="0 0 ${B['z_offset']}"/>
+      <origin xyz="${B['x_offset']} 0 ${B['z_offset']}"/>
       <geometry><box size="${B['length']} ${B['width']} ${B['height']}"/></geometry>
     </collision>
     <inertial>
-      <origin xyz="0 0 ${B['z_offset']}"/>
+      <origin xyz="${B['x_offset']} 0 ${B['z_offset']}"/>
       <mass value="${B['mass']}"/>
       <inertia ixx="${B['mass']*(B['width']**2 + B['height']**2)/12}" ixy="0" ixz="0"
                iyy="${B['mass']*(B['length']**2 + B['height']**2)/12}" iyz="0"
@@ -36,6 +36,13 @@
     </inertial>
   </link>
 
+  <!-- Tentative solid bracket only; optical frustum has no collision shape. -->
+  <link name="front_bracket">
+    <visual><geometry><box size="0.069 0.02 0.01"/></geometry><material name="sensor_mat"/></visual>
+    <collision><geometry><box size="0.069 0.02 0.01"/></geometry></collision>
+    <inertial><mass value="0.01"/><inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/></inertial>
+  </link>
+  <joint name="front_bracket_joint" type="fixed"><parent link="base_link"/><child link="front_bracket"/><origin xyz="0.2305 0 0.04"/></joint>
   <!-- ===================== Drive wheels ===================== -->
   <xacro:macro name="wheel" params="side y_sign">
     <link name="${side}_wheel_link">
@@ -98,7 +105,7 @@
   </xacro:macro>
 
   <xacro:caster name="front" x="${C['x_offset']}"/>
-  <xacro:caster name="rear"  x="${-C['x_offset']}"/>
+
 
   <!-- ===================== Sensor frames (poses from the YAML) ===================== -->
   <xacro:macro name="sensor_mount" params="s">
@@ -154,7 +161,7 @@
     </sensor>
   </gazebo>
 
-  <!-- Ultrasonic: narrow multi-ray lidar; gazebo converts the scan to sensor_msgs/Range -->
+  <!-- ToF approximation: narrow multi-ray lidar; gazebo converts the scan to sensor_msgs/Range -->
   <gazebo reference="${S['ultrasonic']['frame']}">
     <sensor name="ultrasonic" type="gpu_lidar">
       <always_on>true</always_on>

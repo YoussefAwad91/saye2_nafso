@@ -1,236 +1,165 @@
-"""Estimate planar odometry from wheel encoders and an IMU."""
-
+"""Source-stamped encoder/gyro fusion; truth and IMU orientation are unused."""
 import math
-
+import heapq
+import itertools
 import rclpy
 from geometry_msgs.msg import TransformStamped
-from kinematics.diff_drive import DifferentialDrive
-from localization.imu_utils import orientation_covariance_unavailable
+from localization.planar_filter import PlanarFilter
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.time import Time
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu, JointState
 from tf2_ros import TransformBroadcaster
 
 
 class LocalizationNode(Node):
-    """Integrate encoder motion and use the IMU for heading estimation."""
-
     def __init__(self):
         super().__init__('localization_node')
-        self.declare_parameter('joint_states_topic')
-        self.declare_parameter('imu_topic')
-        self.declare_parameter('odometry_topic')
-        self.declare_parameter('odom_frame')
-        self.declare_parameter('base_frame')
-        self.declare_parameter('left_wheel_joint')
-        self.declare_parameter('right_wheel_joint')
-        self.declare_parameter('wheel_radius_m')
-        self.declare_parameter('wheel_track_m')
-        self.declare_parameter('update_rate_hz')
-        self.declare_parameter('sensor_timeout_sec')
+        defaults = dict(joint_states_topic='joint_states', imu_topic='imu/data',
+                        odometry_topic='localization/odom', odom_frame='odom',
+                        base_frame='localization/base_link', left_wheel_joint='left_wheel_joint',
+                        right_wheel_joint='right_wheel_joint', wheel_radius_m=.0435,
+                        wheel_track_m=.177, update_rate_hz=50., sensor_timeout_sec=.3,
+                        initial_x=.15, initial_y=0., initial_yaw=0., encoder_cpr=453.2)
+        for key, value in defaults.items():
+            self.declare_parameter(key, value)
+        self.cfg = {k: self.get_parameter(k).value for k in defaults}
+        if any(not math.isfinite(self.cfg[k]) or self.cfg[k] <= 0 for k in
+               ['wheel_radius_m', 'wheel_track_m', 'update_rate_hz', 'sensor_timeout_sec', 'encoder_cpr']):
+            raise ValueError('geometry, rates, timeout and CPR must be positive')
+        self.last_clock = self.get_clock().now().nanoseconds*1e-9
+        self.pending = []
+        self.sequence = itertools.count()
+        self.reset()
+        self.pub = self.create_publisher(Odometry, self.cfg['odometry_topic'], 10)
+        self.tf = TransformBroadcaster(self)
+        self.create_subscription(JointState, self.cfg['joint_states_topic'], lambda msg: self.enqueue(msg, 'wheel'), 10)
+        self.create_subscription(Imu, self.cfg['imu_topic'], lambda msg: self.enqueue(msg, 'gyro'), qos_profile_sensor_data)
+        self.create_timer(1/self.cfg['update_rate_hz'], self.publish)
 
-        self.left_joint = self.get_parameter('left_wheel_joint').value
-        self.right_joint = self.get_parameter('right_wheel_joint').value
-        self.odom_frame = self.get_parameter('odom_frame').value
-        self.base_frame = self.get_parameter('base_frame').value
-        wheel_radius = float(self.get_parameter('wheel_radius_m').value)
-        wheel_track = float(self.get_parameter('wheel_track_m').value)
-        update_rate = float(self.get_parameter('update_rate_hz').value)
-        self.sensor_timeout = float(
-            self.get_parameter('sensor_timeout_sec').value)
-        if (not math.isfinite(wheel_radius) or wheel_radius <= 0.0
-                or not math.isfinite(wheel_track) or wheel_track <= 0.0
-                or not math.isfinite(update_rate) or update_rate <= 0.0
-                or not math.isfinite(self.sensor_timeout)
-                or self.sensor_timeout <= 0.0):
-            raise ValueError(
-                'wheel dimensions, update_rate_hz and sensor_timeout_sec '
-                'must be positive')
+    def reset(self):
+        self.filter = PlanarFilter(self.cfg['initial_x'], self.cfg['initial_y'], self.cfg['initial_yaw'])
+        self.calibration_stamp = None
+        self.gyro_calibration = []
+        self.gyro_bias = None
+        self.invalid = False
+        self.last = {'wheel': None, 'gyro': None}
+        self.pending = []
 
-        self.drive = DifferentialDrive(wheel_radius, wheel_track)
-        self.x = 0.0
-        self.y = 0.0
-        self.yaw = 0.0
-        self.wheel_speeds = None
-        self.wheel_state_time = None
-        self.previous_wheel_positions = None
-        self.previous_position_time = None
-        self.imu_yaw = None
-        self.imu_angular_speed = None
-        self.imu_time = None
-        self.previous_update_time = None
+    def enqueue(self, msg, stream):
+        now = self.get_clock().now().nanoseconds*1e-9
+        if now < self.last_clock - .001:
+            self.reset()
+        self.last_clock = now
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
+        if 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+            heapq.heappush(self.pending, (t, next(self.sequence), stream, msg))
 
-        self.publisher = self.create_publisher(
-            Odometry, self.get_parameter('odometry_topic').value, 10)
-        self.tf_broadcaster = TransformBroadcaster(self)
-        self.create_subscription(
-            JointState, self.get_parameter('joint_states_topic').value,
-            self._on_joint_states, 10)
-        self.create_subscription(
-            Imu, self.get_parameter('imu_topic').value, self._on_imu, 10)
-        self.create_timer(1.0 / update_rate, self._publish_odometry)
+    def accept(self, msg, stream):
+        now = self.get_clock().now().nanoseconds*1e-9
+        if now < self.last_clock - .001:
+            self.reset()
+        self.last_clock = now
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
+        if not 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+            return None
+        if self.last[stream] is not None and t <= self.last[stream]:
+            return None
+        if self.invalid:
+            return None
+        if self.filter.time is not None and t-self.filter.time > .5:
+            self.invalid = True
+            self.get_logger().error('Unobserved motion gap; localization stopped until simulation restart')
+            return None
+        if not self.filter.predict_to(t):
+            return None
+        self.last[stream] = t
+        return t
 
-    def _on_joint_states(self, message):
+    def wheels(self, msg):
         try:
-            left_index = message.name.index(self.left_joint)
-            right_index = message.name.index(self.right_joint)
-        except ValueError:
-            self.get_logger().error(
-                'JointState is missing configured left/right wheel joints')
+            rates = [msg.velocity[msg.name.index(self.cfg[k])] for k in ['left_wheel_joint','right_wheel_joint']]
+        except (ValueError, IndexError):
             return
+        if not all(map(math.isfinite, rates)):
+            return
+        previous = self.last['wheel']
+        t = self.accept(msg, 'wheel')
+        if t is None:
+            return
+        dt = t-previous if previous is not None else .02
+        r, track = self.cfg['wheel_radius_m'], self.cfg['wheel_track_m']
+        q = 2*math.pi*r/self.cfg['encoder_cpr']
+        displacement_var = q*q/6
+        self.filter.speed = r*(rates[0]+rates[1])/2
+        self.filter.speed_var = displacement_var/(2*dt*dt) + .005**2
+        omega_var = 2*displacement_var/(track*track*dt*dt) + .01**2
+        self.filter.rate_update(r*(rates[1]-rates[0])/track, omega_var)
 
-        now = self.get_clock().now()
-        sample_time = self._message_time(message.header.stamp, now)
-        if (len(message.velocity) > max(left_index, right_index)
-                and math.isfinite(message.velocity[left_index])
-                and math.isfinite(message.velocity[right_index])):
-            self.wheel_speeds = (
-                message.velocity[left_index], message.velocity[right_index])
-        elif len(message.position) > max(left_index, right_index):
-            positions = (
-                message.position[left_index], message.position[right_index])
-            if not all(math.isfinite(value) for value in positions):
-                self.get_logger().error(
-                    'Ignoring non-finite wheel encoder positions')
+    def imu(self, msg):
+        variance = msg.angular_velocity_covariance[8]
+        if (not math.isfinite(msg.angular_velocity.z)
+                or msg.angular_velocity_covariance[0] < 0
+                or not math.isfinite(variance) or variance < 0):
+            return
+        if self.gyro_bias is None:
+            # Motors remain stopped until localization publishes after calibration.
+            if abs(self.filter.speed) > .005:
+                self.gyro_calibration.clear()
                 return
-            if (self.previous_wheel_positions is not None
-                    and self.previous_position_time is not None):
-                elapsed = (sample_time - self.previous_position_time).nanoseconds
-                if elapsed > 0:
-                    dt = elapsed / 1_000_000_000.0
-                    self.wheel_speeds = (
-                        self._angle_difference(
-                            positions[0], self.previous_wheel_positions[0]) / dt,
-                        self._angle_difference(
-                            positions[1], self.previous_wheel_positions[1]) / dt,
-                    )
-            self.previous_wheel_positions = positions
-            self.previous_position_time = sample_time
-        else:
-            self.get_logger().error(
-                'JointState must contain wheel velocities or positions')
+            t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
+            now = self.get_clock().now().nanoseconds*1e-9
+            if not 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+                return
+            if self.calibration_stamp is not None and t <= self.calibration_stamp:
+                return
+            self.calibration_stamp = t
+            self.gyro_calibration.append(msg.angular_velocity.z)
+            if len(self.gyro_calibration) < 50:
+                return
+            self.gyro_bias = sum(self.gyro_calibration)/len(self.gyro_calibration)
+            self.get_logger().info(f'Stationary gyro bias calibrated: {self.gyro_bias:.6f} rad/s')
+        if self.accept(msg, 'gyro') is None:
             return
+        self.filter.rate_update(msg.angular_velocity.z-self.gyro_bias, max(variance, 1e-6))
 
-        self.wheel_state_time = now
-
-    def _on_imu(self, message):
-        now = self.get_clock().now()
-        orientation = message.orientation
-        quaternion_norm = math.sqrt(
-            orientation.x ** 2 + orientation.y ** 2
-            + orientation.z ** 2 + orientation.w ** 2)
-        orientation_unavailable = orientation_covariance_unavailable(
-            message.orientation_covariance)
-        if (not orientation_unavailable and quaternion_norm > 1e-9
-                and math.isfinite(quaternion_norm)):
-            qx = orientation.x / quaternion_norm
-            qy = orientation.y / quaternion_norm
-            qz = orientation.z / quaternion_norm
-            qw = orientation.w / quaternion_norm
-            self.imu_yaw = math.atan2(
-                2.0 * (qw * qz + qx * qy),
-                1.0 - 2.0 * (qy ** 2 + qz ** 2),
-            )
-        else:
-            self.imu_yaw = None
-
-        angular_speed = message.angular_velocity.z
-        self.imu_angular_speed = (
-            angular_speed if math.isfinite(angular_speed) else None)
-        self.imu_time = now
-
-    def _publish_odometry(self):
-        if self.wheel_speeds is None or self.wheel_state_time is None:
+    def publish(self):
+        now = self.get_clock().now().nanoseconds*1e-9
+        if now < self.last_clock - .001:
+            self.reset()
+        self.last_clock = now
+        # A 30ms reorder window handles asynchronous transport at 50/100Hz.
+        while self.pending and self.pending[0][0] <= now-.03:
+            _, _, stream, msg = heapq.heappop(self.pending)
+            (self.wheels if stream == 'wheel' else self.imu)(msg)
+        if self.invalid or any(t is None or not 0 <= now-t <= self.cfg['sensor_timeout_sec'] for t in self.last.values()):
             return
-
-        now = self.get_clock().now()
-        if self.previous_update_time is None:
-            self.previous_update_time = now
-            self._publish_state(now, 0.0, 0.0)
-            return
-
-        elapsed = (now - self.previous_update_time).nanoseconds
-        self.previous_update_time = now
-        if elapsed <= 0:
-            return
-        dt = elapsed / 1_000_000_000.0
-        wheel_state_age = (now - self.wheel_state_time).nanoseconds / 1e9
-        wheel_left, wheel_right = self.wheel_speeds
-        if wheel_state_age > self.sensor_timeout:
-            wheel_left = 0.0
-            wheel_right = 0.0
-
-        encoder_omega = (
-            self.drive.r / self.drive.L * (wheel_right - wheel_left))
-        imu_fresh = (
-            self.imu_time is not None
-            and (now - self.imu_time).nanoseconds / 1e9
-            <= self.sensor_timeout)
-        if imu_fresh and self.imu_yaw is not None:
-            next_yaw = self.imu_yaw
-            angular_speed = self.imu_angular_speed or 0.0
-        else:
-            angular_speed = (
-                self.imu_angular_speed
-                if imu_fresh and self.imu_angular_speed is not None
-                else encoder_omega)
-            next_yaw = self._wrap_angle(
-                self.yaw + angular_speed * dt)
-
-        midpoint_yaw = self._wrap_angle(
-            self.yaw + 0.5 * self._wrap_angle(next_yaw - self.yaw))
-        global_vx, global_vy, _ = self.drive.forward_kinematics(
-            wheel_left, wheel_right, midpoint_yaw)
-        self.x += global_vx * dt
-        self.y += global_vy * dt
-        self.yaw = next_yaw
-        self._publish_state(now, global_vx, global_vy, angular_speed)
-
-    def _publish_state(self, now, vx, vy, angular_speed=0.0):
-        odometry = Odometry()
-        odometry.header.stamp = now.to_msg()
-        odometry.header.frame_id = self.odom_frame
-        odometry.child_frame_id = self.base_frame
-        odometry.pose.pose.position.x = self.x
-        odometry.pose.pose.position.y = self.y
-        odometry.pose.pose.orientation.z = math.sin(self.yaw / 2.0)
-        odometry.pose.pose.orientation.w = math.cos(self.yaw / 2.0)
-        odometry.twist.twist.linear.x = (
-            vx * math.cos(self.yaw) + vy * math.sin(self.yaw))
-        odometry.twist.twist.angular.z = angular_speed
-        odometry.pose.covariance[0] = 0.01
-        odometry.pose.covariance[7] = 0.01
-        odometry.pose.covariance[35] = 0.02
-        odometry.twist.covariance[0] = 0.02
-        odometry.twist.covariance[35] = 0.05
-        self.publisher.publish(odometry)
-
-        transform = TransformStamped()
-        transform.header = odometry.header
-        transform.child_frame_id = self.base_frame
-        transform.transform.translation.x = self.x
-        transform.transform.translation.y = self.y
-        transform.transform.rotation = odometry.pose.pose.orientation
-        self.tf_broadcaster.sendTransform(transform)
-
-    @staticmethod
-    def _message_time(stamp, fallback):
-        if stamp.sec == 0 and stamp.nanosec == 0:
-            return fallback
-        return Time(
-            nanoseconds=stamp.sec * 1_000_000_000 + stamp.nanosec,
-            clock_type=fallback.clock_type,
-        )
-
-    @staticmethod
-    def _angle_difference(current, previous):
-        return math.atan2(
-            math.sin(current - previous), math.cos(current - previous))
-
-    @staticmethod
-    def _wrap_angle(angle):
-        return math.atan2(math.sin(angle), math.cos(angle))
+        out = Odometry()
+        t = self.filter.time
+        out.header.stamp.sec = int(t)
+        out.header.stamp.nanosec = int((t-int(t))*1e9)
+        out.header.frame_id = self.cfg['odom_frame']
+        out.child_frame_id = self.cfg['base_frame']
+        x,y,yaw,omega = self.filter.state[:4]
+        out.pose.pose.position.x, out.pose.pose.position.y = float(x), float(y)
+        out.pose.pose.orientation.z = math.sin(yaw/2)
+        out.pose.pose.orientation.w = math.cos(yaw/2)
+        out.twist.twist.linear.x = self.filter.speed
+        out.twist.twist.angular.z = float(omega)
+        for i, ri in enumerate([0,1,5]):
+            for j, rj in enumerate([0,1,5]):
+                out.pose.covariance[ri*6+rj] = float(self.filter.P[i,j])
+        for i in [2,3,4]:
+            out.pose.covariance[i*6+i] = 1e6
+            out.twist.covariance[i*6+i] = 1e6
+        out.twist.covariance[0] = self.filter.speed_var
+        out.twist.covariance[35] = float(self.filter.P[3,3])
+        self.pub.publish(out)
+        tf = TransformStamped()
+        tf.header, tf.child_frame_id = out.header, out.child_frame_id
+        tf.transform.translation.x, tf.transform.translation.y = float(x), float(y)
+        tf.transform.rotation = out.pose.pose.orientation
+        self.tf.sendTransform(tf)
 
 
 def main(args=None):

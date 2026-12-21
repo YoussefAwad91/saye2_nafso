@@ -8,6 +8,7 @@ Out-of-range follows REP-117: range = +inf when nothing is detected.
 """
 
 import math
+import random
 
 import rclpy
 from rclpy.node import Node
@@ -18,6 +19,13 @@ from sensor_msgs.msg import LaserScan, Range
 class ScanToRange(Node):
     def __init__(self):
         super().__init__('ultrasonic_sim_adapter')
+        self.declare_parameter('noisy', True)
+        self.declare_parameter('seed', 21)
+        self.declare_parameter('invalid_probability', .03)
+        self.declare_parameter('relative_noise_std', .04)
+        self.declare_parameter('minimum_noise_std_m', .01)
+        self.rng = random.Random(self.get_parameter('seed').value + 2017)
+        self.noisy = self.get_parameter('noisy').value
         self.pub = self.create_publisher(Range, 'ultrasonic/range', 10)
         self.sub = self.create_subscription(
             LaserScan, 'ultrasonic/scan', self.on_scan, qos_profile_sensor_data)
@@ -27,11 +35,17 @@ class ScanToRange(Node):
                  if math.isfinite(r) and msg.range_min <= r <= msg.range_max]
         out = Range()
         out.header = msg.header
-        out.radiation_type = Range.ULTRASOUND
+        out.radiation_type = Range.INFRARED
         out.field_of_view = msg.angle_max - msg.angle_min
         out.min_range = msg.range_min
         out.max_range = msg.range_max
         out.range = min(valid) if valid else float('inf')
+        if self.noisy:
+            if self.rng.random() < self.get_parameter('invalid_probability').value:
+                out.range = float('nan')
+            elif math.isfinite(out.range):
+                out.range = round((out.range + self.rng.gauss(0, max(self.get_parameter('minimum_noise_std_m').value, self.get_parameter('relative_noise_std').value*out.range))) * 1000) / 1000
+                out.range = max(msg.range_min, min(msg.range_max, out.range))
         self.pub.publish(out)
 
 

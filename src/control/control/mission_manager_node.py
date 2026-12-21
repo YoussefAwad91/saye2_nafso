@@ -39,6 +39,16 @@ class MissionManagerNode(Node):
         publish_rate = float(self.get_parameter('publish_rate_hz').value)
         self._validate_parameters(publish_rate)
 
+        self.declare_parameter('required_switches', 0)
+        self.required_switches = self.get_parameter('required_switches').value
+        self.finished = False
+        self.completed_switches = 0
+        self.lane_stamp = None
+        self.range_stamp = None
+        self.odom_stamp = None
+        self.range_valid = False
+        self.stop_pub = self.create_publisher(Bool, 'mission_stop', 10)
+        self.finished_pub = self.create_publisher(Bool, 'mission_finished', 10)
         self.latest_lane_info = None
         self.obstacle_active = False
         self.obstacle_handled = False
@@ -80,20 +90,37 @@ class MissionManagerNode(Node):
             raise ValueError('publish_rate_hz must be positive')
 
     def _on_lane_info(self, message):
+        self.lane_stamp = self._stamp(message)
         self.latest_lane_info = message
         self._try_switch_lane()
 
     def _on_odometry(self, message):
+        self.odom_stamp = self._stamp(message)
         position = message.pose.pose.position
         self.latest_position = (position.x, position.y)
         self._maybe_rearm()
+        if (not self.finished and position.x >= 10.0435
+                and self.completed_switches >= self.required_switches
+                and not self.lane_change_active and self.target_lane == 0):
+            self.finished = True
+            self.get_logger().info('FINISHED: estimated rear envelope crossed x=10 m')
 
     def _on_lane_change_active(self, message):
+        if self.lane_change_active and not message.data:
+            self.completed_switches += 1
         self.lane_change_active = message.data
         if not self.lane_change_active:
             self._maybe_rearm()
 
+    @staticmethod
+    def _stamp(message):
+        return message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+
     def _on_obstacle_info(self, message):
+        self.range_stamp = self._stamp(message)
+        self.range_valid = not math.isnan(message.distance)
+        if not self.range_valid:
+            return
         if message.detected:
             self.obstacle_active = True
             self.clear_samples = 0
@@ -108,7 +135,7 @@ class MissionManagerNode(Node):
 
     def _try_switch_lane(self):
         if (not self.obstacle_active or self.obstacle_handled
-                or self.latest_lane_info is None):
+                or self.latest_lane_info is None or self.finished):
             return
 
         lane = self.latest_lane_info
@@ -155,6 +182,16 @@ class MissionManagerNode(Node):
         self.get_logger().info('Obstacle cleared; ready for the next one')
 
     def _publish_target_lane(self):
+        now = self.get_clock().now().nanoseconds * 1e-9
+        stamps = (self.lane_stamp, self.range_stamp, self.odom_stamp)
+        fresh = all(t is not None and 0 <= now-t <= .5 for t in stamps)
+        stop = Bool()
+        stop.data = (self.finished or not fresh or not self.range_valid
+                     or self.waiting_for_adjacent_lane)
+        self.stop_pub.publish(stop)
+        done = Bool()
+        done.data = self.finished
+        self.finished_pub.publish(done)
         message = Int8()
         message.data = self.target_lane
         self.publisher.publish(message)

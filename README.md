@@ -23,6 +23,10 @@ On Windows, double-click `Start simulation.bat` instead. Either one builds the w
 4. **Stop car** freezes the car where it is and **Continue** lets it go on. **End run** closes the simulator and shows what was recorded.
 5. Read the result and the plots when the run ends. Closing the window closes everything.
 
+**Hide settings** gives the run the whole window. The car's buttons stay below it.
+
+If the car stops itself, the top line says why. Red is a safety stop: the car won't restart, so end the run. Amber is a wait: the car goes on by itself once it has the missing reading, lane or way round the box.
+
 A run you stopped on the way is kept, but it never counts as a pass. The window does not open RViz, because RViz crashes while closing and that would fail the run.
 
 The window never edits a source file. Each run gets its own folder in `results/` with the settings it used, and after the run the window checks that the car's programs really received them.

@@ -1,8 +1,21 @@
+import math
+
 import cv2
 import numpy as np
+import pytest
 
-from perception.lane_detector_node import _estimate_lane, _estimate_lanes
+from perception.lane_detector_node import _estimate_lane, _estimate_lanes, _summarize_lane
 from perception.obstacle_detector_node import _interpret_range
+
+
+def _perspective(image):
+    # Give the old image fixtures a physical near/far width baseline.
+    h, w = image.shape[:2]
+    cx = (w - 1) / 2
+    source = np.float32([[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]])
+    target = np.float32([[cx * .55, 0], [cx * 1.45, 0], [0, h - 1], [w - 1, h - 1]])
+    return cv2.warpPerspective(image, cv2.getPerspectiveTransform(source, target), (w, h),
+                               borderValue=(220, 220, 220))
 
 
 def _image_with_lane(left_top, left_bottom, right_top, right_bottom):
@@ -16,7 +29,7 @@ def test_lane_offset_is_positive_when_lane_is_left():
     image = _image_with_lane((40, 25), (40, 119), (240, 25), (240, 119))
 
     detected, offset, heading, confidence = _estimate_lane(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert detected
     assert offset > 0.0
@@ -25,10 +38,10 @@ def test_lane_offset_is_positive_when_lane_is_left():
 
 
 def test_lane_heading_is_positive_when_lane_points_left():
-    image = _image_with_lane((40, 25), (70, 119), (240, 25), (270, 119))
+    image = _image_with_lane((100, 25), (70, 119), (220, 25), (310, 119))
 
     detected, _, heading, _ = _estimate_lane(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert detected
     assert heading > 0.0
@@ -38,7 +51,7 @@ def test_lane_detector_returns_not_detected_without_dark_boundaries():
     image = np.full((120, 320, 3), 220, dtype=np.uint8)
 
     detected, offset, heading, confidence = _estimate_lane(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert not detected
     assert (offset, heading, confidence) == (0.0, 0.0, 0.0)
@@ -50,7 +63,7 @@ def test_lane_detector_selects_centered_pair_from_three_markings():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     detected, offset, _, _ = _estimate_lane(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert detected
     assert abs(offset) < 0.01
@@ -62,7 +75,7 @@ def test_lane_detector_reports_available_adjacent_lanes():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert current[0]
     assert abs(current[1]) < 0.01
@@ -78,7 +91,7 @@ def test_lane_detector_marks_adjacent_lane_unavailable_without_boundaries():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        image, 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
 
     assert current[0]
     assert not left[0]
@@ -87,12 +100,12 @@ def test_lane_detector_marks_adjacent_lane_unavailable_without_boundaries():
 
 def test_lane_detector_finds_neighbor_visible_only_in_upper_image():
     image = np.full((120, 320, 3), 220, dtype=np.uint8)
-    cv2.line(image, (10, 5), (10, 40), (0, 0, 0), 3)
+    cv2.line(image, (10, 5), (10, 60), (0, 0, 0), 3)
     for x in (110, 210):
         cv2.line(image, (x, 5), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        image, 0.4, 0.15, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.15, 70, 2, 0.8, 8)
 
     assert current[0]
     assert left[0]
@@ -107,7 +120,7 @@ def test_lane_detector_detects_perspective_boundaries_in_upper_roi():
     cv2.line(image, (180, 35), (319, 150), (0, 0, 0), 4)
 
     detected, _, _, _ = _estimate_lane(
-        image, 0.4, 0.35, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.35, 70, 2, 0.8, 8)
 
     assert detected
 
@@ -117,3 +130,36 @@ def test_range_is_detected_only_within_valid_detection_range():
     assert _interpret_range(0.8, 0.02, 4.0, 0.5) == (False, 0.8)
     assert _interpret_range(float('inf'), 0.02, 4.0, 0.5) == (False, float('inf'))
     assert _interpret_range(0.01, 0.02, 4.0, 0.5) == (False, float('inf'))
+
+
+def test_metric_heading_separates_perspective_offset_from_yaw():
+    # Project two parallel physical ground lines through an independent pinhole.
+    focal, height, pitch = 640 / (2 * math.tan(1.4 / 2)), .0899, .480
+    for offset in [-.10, 0., .10]:
+        for heading in [-.2, 0., .2]:
+            rows, centers, widths = [], [], []
+            for x in np.linspace(.10, .65, 60):
+                depth = x * math.cos(pitch) + height * math.sin(pitch)
+                left = offset + x * math.tan(heading) + .2 / math.cos(heading)
+                right = offset + x * math.tan(heading) - .2 / math.cos(heading)
+                u_left = 319.5 - focal * left / depth
+                u_right = 319.5 - focal * right / depth
+                rows.append(
+                    239.5 + focal * (height * math.cos(pitch) - x * math.sin(pitch)) / depth)
+                centers.append((u_left + u_right) / 2)
+                widths.append(u_right - u_left)
+            detected, _, actual, _ = _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480)
+            assert detected and actual == pytest.approx(heading, abs=1e-12)
+
+
+def test_lane_summary_rejects_impossible_rows_and_widths():
+    good_rows, good_centers = list(range(8)), [100.] * 8
+    for rows, centers, widths in [
+            (good_rows, good_centers, [0.] * 8),
+            (good_rows, good_centers, [float('nan')] * 8),
+            (good_rows, good_centers, [float('inf')] * 8),
+            (good_rows, good_centers, [100.] * 8),
+            ([1.] * 8, good_centers, list(range(100, 108))),
+            (good_rows, good_centers, list(range(108, 100, -1))),
+            (good_rows, [100.] * 7, [100.] * 8)]:
+        assert not _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480)[0]

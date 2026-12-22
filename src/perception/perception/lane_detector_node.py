@@ -26,15 +26,23 @@ def _summarize_lane(rows, centers, widths, image_center, lane_width_m,
     far_indices = order[:group_size]
     near_indices = order[-group_size:]
 
-    far_row = float(np.median(rows[far_indices]))
-    near_row = float(np.median(rows[near_indices]))
-    far_center = float(np.median(centers[far_indices]))
-    near_center = float(np.median(centers[near_indices]))
-    near_lane_width = float(np.median(widths[near_indices]))
-    lateral_offset = (
-        (image_center - near_center) * lane_width_m / near_lane_width
-    )
-    heading_error = math.atan2(near_center - far_center, near_row - far_row)
+    if (len(rows) != len(centers) or len(rows) != len(widths)
+            or not np.all(np.isfinite(rows)) or not np.all(np.isfinite(centers))
+            or not np.all(np.isfinite(widths)) or np.any(widths <= 0.0)):
+        return False, 0.0, 0.0, 0.0
+    metric_offsets = (image_center - centers) * lane_width_m / widths
+    lateral_offset = float(np.median(metric_offsets[near_indices]))
+    # Camera calibration: hfov=1.4 rad, downward pitch=.480 rad. Update both if the mount changes.
+    focal_px = (2.0 * image_center + 1.0) / (2.0 * math.tan(.7))
+    ground_distances = focal_px * lane_width_m / (widths * math.cos(.480))
+    separation = (float(np.median(ground_distances[far_indices]))
+                  - float(np.median(ground_distances[near_indices])))
+    if (separation <= 1e-6
+            or np.median(rows[near_indices]) <= np.median(rows[far_indices])):
+        return False, 0.0, 0.0, 0.0
+    heading_error = math.atan2(
+        float(np.median(metric_offsets[far_indices])) - lateral_offset,
+        separation)
     confidence = min(1.0, len(rows) / max(min_valid_rows, image_height * 0.2))
     return True, lateral_offset, heading_error, confidence
 

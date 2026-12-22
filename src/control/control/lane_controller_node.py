@@ -229,26 +229,39 @@ class LaneControllerNode(Node):
             confidence = self.lane_info.right_adjacent_confidence
 
         if (not self.lane_info.lane_detected or not lane_detected
-                or confidence < self.min_adjacent_confidence
-                or abs(lane_offset) < self.obstacle_clearance_shift
+                or not self.min_adjacent_confidence <= confidence <= 1.0
+                or not math.isfinite(lane_offset) or not math.isfinite(confidence)
                 or (self.requested_lane == 1 and lane_offset <= 0.0)
                 or (self.requested_lane == 0 and lane_offset >= 0.0)):
             return
 
+        now = self.get_clock().now().nanoseconds * 1e-9
+        stamp = self.odometry.header.stamp
+        if (self.lane_stamp is None or not 0 <= now - self.lane_stamp <= .5
+                or not 0 <= now - (stamp.sec + stamp.nanosec * 1e-9) <= .3):
+            return
         pose = self.odometry.pose.pose
         yaw = self._yaw_from_quaternion(pose.orientation)
+        if not all(math.isfinite(v) for v in (pose.position.x, pose.position.y, yaw,
+                pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w)):
+            return
         lane_center_offset = self.lane_center_offset
         max_shift = self.lane_width + self.max_center_offset
         lateral_shift = max(
             -max_shift,
             min(max_shift, float(lane_offset) + lane_center_offset),
         )
+        # One millimetre rejects a degenerate path, not an obstacle-clearance rule.
+        if abs(lateral_shift) < .001 or lateral_shift * lane_offset <= 0.0:
+            return
         self.lane_change = {
             'start_time': self.get_clock().now().nanoseconds * 1e-9,
             'start_x': pose.position.x,
             'start_y': pose.position.y,
             'start_yaw': yaw,
             'lateral_shift': lateral_shift,
+            # The destination can be closer after drift; do not wait for more drift.
+            'clearance_shift': min(self.obstacle_clearance_shift, abs(lateral_shift)),
         }
         self.applied_lane = self.requested_lane
         self._publish_lane_change_active(True)
@@ -335,7 +348,7 @@ class LaneControllerNode(Node):
         desired_lateral, desired_heading = obstacle_avoidance_reference(
             progress,
             change['lateral_shift'],
-            self.obstacle_clearance_shift,
+            change['clearance_shift'],
             self.lane_change_approach_length,
             self.obstacle_pass_distance,
             self.lane_change_length,
@@ -371,7 +384,7 @@ class LaneControllerNode(Node):
             self.lane_change_settle_heading_gain,
         )
         reference_curvature = self._reference_curvature(
-            progress, change['lateral_shift'])
+            progress, change['lateral_shift'], change['clearance_shift'])
         angular_speed = self.cruise_speed * (
             reference_curvature
             + heading_gain * heading_error
@@ -382,12 +395,12 @@ class LaneControllerNode(Node):
         )
         return angular_speed
 
-    def _reference_curvature(self, progress, lateral_shift):
+    def _reference_curvature(self, progress, lateral_shift, clearance_shift):
         """Numerically differentiate the reference heading along the path."""
         ds = 0.01  # metres
         args = (
             lateral_shift,
-            self.obstacle_clearance_shift,
+            clearance_shift,
             self.lane_change_approach_length,
             self.obstacle_pass_distance,
             self.lane_change_length,

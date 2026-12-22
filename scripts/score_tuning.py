@@ -142,6 +142,8 @@ def score(samples, summary, task=2):
     running = log.split('user interrupted with ctrl-c')[0]
     if set(re.findall(r'\[([\w.-]+)-\d+\]: process has (?:died|finished)', running)) - {'create'}:
         reasons.append('program_ended_early')
+    if summary.get('settings_problems'):
+        reasons.append('settings_not_confirmed')
     if closing_problems(log):
         reasons.append('program_closed_badly')
     if summary['launch_exit'] != 0:

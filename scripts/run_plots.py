@@ -41,6 +41,7 @@ REASONS = {
     'effective_actuator_not_zero': 'the wheels were still being driven at the end',
     'physical_stop_not_settled': 'the car was still moving at the end',
     'runtime_or_control_failure': 'a program reported an error',
+    'settings_not_confirmed': 'a program did not confirm the settings it was given',
     'start_not_recorded': 'the recording began after the car had moved',
     'outer_tape_too_close_to_tell': 'the car came too close to the outer tape to be sure it did not cross',
     'box_too_close_to_tell': 'the car came too close to a box to be sure it did not touch',

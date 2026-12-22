@@ -55,6 +55,20 @@ def run(tmp_path, monkeypatch):
     rclpy.shutdown()
 
 
+def test_every_program_must_confirm_every_setting(tmp_path):
+    extra = tmp_path / 'extra.yaml'
+    extra.write_text('lane_controller_node:\n  ros__parameters:\n    cruise_speed_mps: 0.3\n')
+    asked = recorder.expected_settings(2, 'harsh', 22, extra)
+    assert asked['/lane_controller_node']['cruise_speed_mps'] == .3
+    assert asked['/wheel_command_bridge_node']['wheel_command_topic'] == 'simulation/delayed_wheel_commands'
+    assert recorder.settings_problems(asked, asked) == []
+    for name in asked:
+        assert recorder.settings_problems(asked, {n: v for n, v in asked.items() if n != name})
+    slow = {**asked, '/lane_controller_node': {**asked['/lane_controller_node'], 'cruise_speed_mps': .25}}
+    assert recorder.settings_problems(asked, slow) == [
+        '/lane_controller_node cruise_speed_mps: expected 0.3, reported 0.25']
+
+
 def states(node):
     return [state for _, state in node.param_log[NAME]]
 

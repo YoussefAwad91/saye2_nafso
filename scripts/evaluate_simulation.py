@@ -23,7 +23,10 @@ from rclpy.qos import QoSProfile, DurabilityPolicy
 from rclpy.executors import ExternalShutdownException
 from interfaces.msg import LaneInfo, ObstacleInfo
 from rosidl_runtime_py.convert import message_to_ordereddict
+import yaml
 
+PROGRAMS=['/lane_controller_node','/mission_manager_node','/diff_drive_controller_node','/localization_node','/lane_detector_node',
+          '/obstacle_detector_node','/sensor_noise_adapter','/ultrasonic_sim_adapter','/wheel_command_bridge_node','/harsh_transport']
 REPLY_LIMIT_S=3.  # Longest wait for one program's settings before asking again.
 
 
@@ -33,6 +36,38 @@ def source_hashes():
             if f.is_file() and f.suffix in ('.py','.yaml','.sdf','.xacro','.xml') and '__pycache__' not in str(f)}
 
 
+def expected_settings(task,noisy,seed,extra=None):
+    """What every program should report: sim_params.yaml, the run's own file, then the launch options."""
+    root=Path(__file__).resolve().parents[1]
+    expected={}
+    for text in [(root/'src/gazebo/config/sim_params.yaml').read_text()]+([Path(extra).read_text()] if extra else []):
+        for name,part in (yaml.safe_load(text) or {}).items():
+            expected.setdefault('/'+name.lstrip('/'),{}).update(part.get('ros__parameters') or {})
+    expected.pop('/**',None)
+    noise=dict(noisy=noisy!='false',harsh=noisy=='harsh',seed=int(seed))
+    for name,values in {'/sensor_noise_adapter':noise,'/ultrasonic_sim_adapter':noise,
+                        '/mission_manager_node':dict(required_switches=2 if task==2 else 0)}.items():
+        expected.setdefault(name,{}).update(values)
+    if noisy=='harsh':
+        expected['/harsh_transport']=dict(seed=int(seed))
+        expected['/wheel_command_bridge_node']['wheel_command_topic']='simulation/delayed_wheel_commands'
+    return {name:expected.get(name,{}) for name in PROGRAMS if name!='/harsh_transport' or noisy=='harsh'}
+
+
+def settings_problems(expected,reported):
+    """One line per program that never answered and per value that differs."""
+    problems=[]
+    for name,values in expected.items():
+        if name not in reported:
+            problems.append(f'{name} did not report its settings'); continue
+        for key,value in values.items():
+            got=reported[name].get(key)
+            number=isinstance(value,(int,float)) and not isinstance(value,bool) and isinstance(got,(int,float))
+            if not (math.isclose(got,value,rel_tol=1e-9,abs_tol=1e-12) if number else got==value):
+                problems.append(f'{name} {key}: expected {value}, reported {got}')
+    return problems
+
+
 class Capture(Node):
     def __init__(self, stream, output, harsh=False):
         super().__init__('simulation_evaluator')
@@ -40,11 +75,7 @@ class Capture(Node):
         self.output=output
         self.model_hash=None
         self.resolved={};self.param_request={};self.param_due={};self.param_log={}
-        self.param_clients={name:AsyncParameterClient(self,name) for name in [
-            '/lane_controller_node','/mission_manager_node','/diff_drive_controller_node',
-            '/localization_node','/lane_detector_node','/obstacle_detector_node',
-            '/sensor_noise_adapter','/ultrasonic_sim_adapter','/wheel_command_bridge_node',
-            '/harsh_transport']}
+        self.param_clients={name:AsyncParameterClient(self,name) for name in PROGRAMS if name!='/harsh_transport' or harsh}
         self.create_timer(1.,self.capture_parameters)
         self.create_subscription(String,"robot_description",self.model,QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.truth=[]
@@ -192,6 +223,7 @@ def main():
                         truth_first=node.truth[0] if node.truth else None,
                         truth_last=node.truth[-1] if node.truth else None,
                         parameter_requests=node.param_log,
+                        settings_problems=settings_problems(expected_settings(args.task,args.noisy,args.seed,args.extra_params),node.resolved),
                         launch_exit=process.returncode,
                         camera_rates={k:dict(frames=len(v),first=v[0] if v else None,last=v[-1] if v else None,
                             simulation_fps=(len(v)-1)/(v[-1]-v[0]) if len(v)>1 and v[-1]>v[0] else None)

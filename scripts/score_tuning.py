@@ -1,0 +1,123 @@
+"""Truth-only offline whole-envelope scoring; no navigation publisher."""
+import json, math
+from pathlib import Path
+import re
+from summarize_run import rectangle, separation, pose
+
+
+def geometry(sample, task=2):
+    _, x, y, yaw = sample
+    poly = rectangle(x, y, yaw, 0.0449, 0.2201, 0.10345)
+    road = (0.4 if task == 2 else 0.2) - 0.01 - max((abs(v[1]) for v in poly))
+    boxes = [rectangle(x, y, 0, 0.1, 0.1, 0.1) for x, y in [(4, -0.2), (8, 0.2)]] if task == 2 else []
+    return (road, min((separation(poly, b) for b in boxes), default=1000000000.0),
+            min((v[0] for v in poly)))
+
+
+def score(samples, summary):
+    truth = []
+    road = box = 1000000000.0
+    finish = None
+    active = False
+    cycles = 0
+    invalid = lanes = 0
+    lane_times = []
+    camera = []
+    cmd = None
+    finished = False
+    actuator = {}
+    stale_stops = 0
+    last_lane = None
+    velocities = []
+    finite = True
+    for line in Path(samples).open():
+        row = json.loads(line)
+        t, m = (row['topic'], row['message'])
+        if t == 'evaluation/ground_truth':
+            v = pose(m)
+            truth.append(v)
+            tw = m['twist']['twist']
+            velocities.append((v[0], math.hypot(tw['linear']['x'], tw['linear']['y']),
+                               tw['angular']['z']))
+            finite = finite and all((math.isfinite(x) for x in v + velocities[-1]))
+            r, b, rear = geometry(v)
+            road = min(road, r)
+            box = min(box, b)
+            if finish is None and rear >= 10:
+                finish = v[0]
+        elif t == 'lane_change_active':
+            if active and (not m['data']):
+                cycles += 1
+            active = m['data']
+        elif t == 'mission_finished':
+            finished = m['data']
+        elif t in ('wheel_commands/left', 'wheel_commands/right'):
+            actuator[t] = m['data']
+        elif t == 'mission_stop' and m['data'] and (not finished):
+            if truth and (last_lane is None or truth[-1][0] - last_lane > 0.5):
+                stale_stops += 1
+        elif t == 'cmd_vel':
+            cmd = (m['linear']['x'], m['angular']['z'])
+        elif t == 'lane_info':
+            lanes += 1
+            invalid += not m['lane_detected']
+            h = m['header']['stamp']
+            last_lane = h['sec'] + h['nanosec'] * 1e-09
+            lane_times.append(last_lane)
+        elif t == 'evaluation/camera_stamp':
+            h = m['header']['stamp']
+            camera.append(h['sec'] + h['nanosec'] * 1e-09)
+    reasons = []
+    if not truth:
+        reasons.append('missing_truth')
+    if not finite:
+        reasons.append('nonfinite_truth')
+    if truth and any((b[0] - a[0] > 0.15 or b[0] < a[0] for a, b in zip(truth, truth[1:]))):
+        reasons.append('truth_coverage_gap')
+    if len(actuator) != 2 or any((v != 0.0 for v in actuator.values())):
+        reasons.append('effective_actuator_not_zero')
+    tail = [v for v in velocities if truth and v[0] >= truth[-1][0] - 0.5]
+    if not tail or tail[-1][0] - tail[0][0] < 0.4 or any((abs(v) > 0.02 or abs(w) > 0.05 for _, v,
+                                                          w in tail)):
+        reasons.append('physical_stop_not_settled')
+    if summary['reason'] != 'mission_finish':
+        reasons.append('incomplete_run')
+    if finish is None or not truth or geometry(truth[-1])[2] < 10:
+        reasons.append('rear_not_finished')
+    if truth and any((geometry(v)[2] < 10 for v in truth if v[0] >= truth[-1][0] - 0.5)):
+        reasons.append('finish_not_sustained')
+    if road < 0:
+        reasons.append('outer_tape_overlap')
+    if box <= 0:
+        reasons.append('box_overlap')
+    if cycles != 2 or active:
+        reasons.append('two_settled_changes_missing')
+    if not finished:
+        reasons.append('mission_not_finished')
+    if cmd != (0.0, 0.0):
+        reasons.append('final_command_not_zero')
+    log = Path(samples).with_name(Path(samples).name.replace('-samples.jsonl',
+        '-launch.log')).read_text()
+    if any((x in log
+            for x in ['Traceback (most recent call last)', 'failed to terminate',
+                      'Lane change failed'])):
+        reasons.append('runtime_or_control_failure')
+    # Only `create`, which places the car, may end before the run is told to stop.
+    running = log.split('user interrupted with ctrl-c')[0]
+    if set(re.findall(r'\[([\w.-]+)-\d+\]: process has (?:died|finished)', running)) - {'create'}:
+        reasons.append('program_ended_early')
+    if summary['launch_exit'] != 0:
+        reasons.append('launch_exit')
+    gaps = [b - a for a, b in zip(lane_times, lane_times[1:])]
+    return dict(passed=not reasons, failure=';'.join(reasons),
+                minimum_box_clearance_m=box if truth else None,
+                worst_lane_tape_overshoot_m=max(0.0, -road) if truth else None,
+                minimum_outer_tape_clearance_m=road if truth else None,
+                finish_time_s=finish - truth[0][0] if finish is not None else None,
+                lane_detection_dropouts=invalid, lane_messages=lanes,
+                lane_message_gap_over_200ms=sum((g > 0.200001 for g in gaps)),
+                max_lane_message_gap_s=max(gaps, default=0),
+                camera_fps=(len(camera) - 1) / (camera[-1] - camera[0]) if len(camera) > 1
+                and camera[-1] > camera[0] else None, stale_lane_stop_samples=stale_stops,
+                settled_changes=cycles, truth_final=truth[-1] if truth else None,
+                wall_s=summary['wall_s'], reason=summary['reason'])

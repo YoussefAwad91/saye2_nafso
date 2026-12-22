@@ -88,6 +88,16 @@ def noise_rows(seed):
         ('Slow camera', 'Camera', '30 frames/s set', f"{h['camera_fps']:.0f} frames/s set", 'Car stops if lane is 0.5 s old')]
 
 
+class Menu(W.QComboBox):
+    """A drop-down that opens inside the window. Below it, the Windows taskbar can cover the last entries."""
+
+    def showPopup(self):
+        super().showPopup()
+        box, window = self.view().window(), self.window()
+        low = window.mapToGlobal(QtCore.QPoint(0, window.height() - box.height())).y()
+        box.move(box.x(), max(window.mapToGlobal(QtCore.QPoint(0, 0)).y(), min(box.y(), low)))
+
+
 class Row(W.QWidget):
     """One setting: name and unit, what it does, the value, its allowed range, and Reset."""
     edited = QtCore.pyqtSignal()
@@ -260,14 +270,14 @@ class Window(W.QMainWindow):
         self._choice_changed()
 
     # ---- layout
-    def _choice(self, names, pick):
+    def _choice(self, names, pick, action):
         """A line of buttons where exactly one is on."""
         group, line = W.QButtonGroup(self), W.QHBoxLayout()
         for i, name in enumerate(names):
             button = W.QPushButton(name, checkable=True, checked=i == pick)
             group.addButton(button, i)
             line.addWidget(button, 1)
-        group.idToggled.connect(lambda _, on: on and self._choice_changed())
+        group.idToggled.connect(lambda _, on: on and action())
         return group, line
 
     def _left(self):
@@ -283,10 +293,10 @@ class Window(W.QMainWindow):
         self.inputs = W.QWidget()
         column = W.QVBoxLayout(self.inputs)
         column.setContentsMargins(0, 0, 14, 0)
-        self.tasks, line = self._choice(['Task 1: follow the lane', 'Task 2: avoid two boxes'], 1)
+        self.tasks, line = self._choice(['Task 1: follow the lane', 'Task 2: avoid two boxes'], 1, self._choice_changed)
         column.addWidget(W.QLabel('Task', objectName='heading'))
         column.addLayout(line)
-        self.levels, line = self._choice(list(run_settings.NOISE), 1)
+        self.levels, line = self._choice(list(run_settings.NOISE), 1, self._choice_changed)
         column.addWidget(W.QLabel('Noise level', objectName='heading'))
         column.addLayout(line)
         self.noise_words = W.QLabel(objectName='effect', wordWrap=True)
@@ -378,15 +388,10 @@ class Window(W.QMainWindow):
         live = W.QWidget()
         column = W.QVBoxLayout(live)
         self.live = Live(self.cfg)
-        self.sensor = W.QComboBox()
-        self.sensor.addItems(plots.SENSORS)
-        self.sensor.currentTextChanged.connect(self.redraw)
-        column.addWidget(self.live, 1)
-        pick = W.QHBoxLayout()
-        pick.addStretch(1)
-        pick.addWidget(W.QLabel('Sensor'))
-        pick.addWidget(self.sensor)
+        self.sensors, pick = self._choice(plots.SENSORS, 0, self.redraw)
+        pick.insertWidget(0, W.QLabel('Sensor'))
         column.addLayout(pick)
+        column.addWidget(self.live, 1)
         self.tabs.addTab(live, 'Live')
         done = W.QWidget()
         column = W.QVBoxLayout(done)
@@ -395,7 +400,7 @@ class Window(W.QMainWindow):
         column.addWidget(self.card)
         self.proof = W.QLabel(wordWrap=True)
         column.addWidget(self.proof)
-        self.plot_name = W.QComboBox()
+        self.plot_name = Menu()
         self.plot_name.addItems(plots.FIGURES)
         self.plot_name.currentTextChanged.connect(self.show_plot)
         line = W.QHBoxLayout()
@@ -742,7 +747,7 @@ class Window(W.QMainWindow):
             return
         if self.process or self.replay is not None:
             self.tab = table(self.run, self.cfg)
-        self.live.show(self.run, self.tab, self.sensor.currentText())
+        self.live.show(self.run, self.tab, self.sensors.checkedButton().text())
 
     def start_replay(self):
         self._begin(self.run.task)

@@ -252,7 +252,7 @@ class Window(W.QMainWindow):
         row = W.QHBoxLayout(body)
         row.setContentsMargins(18, 14, 18, 14)
         row.setSpacing(22)
-        row.addLayout(self._left())
+        row.addWidget(self._left())
         row.addLayout(self._right(), 1)
         self.timer = QtCore.QTimer(self, interval=250, timeout=self.tick)
         self.timer.start()
@@ -271,7 +271,15 @@ class Window(W.QMainWindow):
         return group, line
 
     def _left(self):
-        side = W.QVBoxLayout()
+        """The settings, which can be hidden, with the car's buttons below them."""
+        self.panel = W.QWidget()
+        side = W.QVBoxLayout(self.panel)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.addWidget(self._settings(), 1)
+        side.addWidget(self._controls())
+        return self.panel
+
+    def _settings(self):
         self.inputs = W.QWidget()
         column = W.QVBoxLayout(self.inputs)
         column.setContentsMargins(0, 0, 14, 0)
@@ -312,7 +320,13 @@ class Window(W.QMainWindow):
         scroll = W.QScrollArea(widgetResizable=True, frameShape=W.QFrame.NoFrame, horizontalScrollBarPolicy=QtCore.Qt.ScrollBarAlwaysOff)
         scroll.setWidget(self.inputs)
         scroll.setFixedWidth(650)
-        side.addWidget(scroll, 1)
+        return scroll
+
+    def _controls(self):
+        self.controls = W.QWidget()
+        self.controls.setFixedWidth(650)
+        side = W.QVBoxLayout(self.controls)
+        side.setContentsMargins(0, 0, 0, 0)
         line = W.QHBoxLayout()
         self.changes = W.QLabel(wordWrap=True)
         self.reset_all = W.QPushButton('Reset all', clicked=lambda: [row.reset() for row in self.rows.values()])
@@ -327,7 +341,13 @@ class Window(W.QMainWindow):
         line.addWidget(self.stop_button, 2)
         line.addWidget(self.end_button, 2)
         side.addLayout(line)
-        return side
+        return self.controls
+
+    def _show_panel(self, on):
+        """Hide or show the settings. The car's buttons move to the right side, so they never disappear."""
+        self.panel.setVisible(on)
+        (self.panel.layout() if on else self.right).addWidget(self.controls)
+        self.panel_button.setText('◂  Hide settings' if on else '▸  Show settings')
 
     def _group(self, name):
         return [row for row in self.rows.values() if row.setting.group == name]
@@ -343,11 +363,16 @@ class Window(W.QMainWindow):
         return self.noise
 
     def _right(self):
-        side = W.QVBoxLayout()
+        side = self.right = W.QVBoxLayout()
         self.status = W.QLabel('Choose the settings, then press Start car', wordWrap=True)
         self.status.setStyleSheet('font-size: 19pt; font-weight: bold;')
         self.status.setMinimumHeight(66)
-        side.addWidget(self.status)
+        self.panel_button = W.QPushButton('◂  Hide settings', checkable=True, checked=True, toggled=self._show_panel)
+        self.panel_button.setStyleSheet('QPushButton:checked { background: #e4e0d6; color: #26241f; font-weight: normal; }')
+        line = W.QHBoxLayout()
+        line.addWidget(self.status, 1)
+        line.addWidget(self.panel_button, 0, QtCore.Qt.AlignTop)
+        side.addLayout(line)
         self.tabs = W.QTabWidget()
         side.addWidget(self.tabs, 1)
         live = W.QWidget()

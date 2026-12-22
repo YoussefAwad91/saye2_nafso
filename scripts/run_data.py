@@ -52,6 +52,11 @@ class RunData:
         self.stop = []         # t stopped, on change
         self.finished = False
         self.state = None      # opening, ready, driving or stopped, as the recorder reports it
+        self.still_since = None   # when the steering program last began to ask for no speed
+        self.moved = False
+        self.gave_up = False      # a lane change did not settle; the car never restarts by itself
+        self.no_way_round = False  # a box ahead and no lane beside it that the camera is sure of
+        self._log_offset = 0
         self._offset = 0
         self._tail = b''
 
@@ -76,6 +81,10 @@ class RunData:
             self.lane.append((_stamp(m), m['lane_detected'], m['lateral_offset'], m['heading_error'], m['confidence']))
         elif topic == 'cmd_vel':
             self.command.append((self.now, m['linear']['x'], m['angular']['z']))
+            if m['linear']['x']:
+                self.still_since, self.moved = None, True
+            elif self.still_since is None:
+                self.still_since = self.now
         elif topic == 'evaluation/camera_stamp':
             self.camera.append((_stamp(m),))
         elif topic in ('target_lane', 'lane_change_active', 'mission_stop'):
@@ -104,6 +113,42 @@ class RunData:
                 self.feed(row['topic'], row['message'])
         return len(lines)
 
+    def read_log(self, path):
+        """Take the reason from the car's own programs: they say when they give up or find no free lane."""
+        path = Path(path)
+        if self.gave_up or not path.exists():
+            return
+        with path.open('rb') as f:
+            f.seek(self._log_offset)
+            lines, end, _ = f.read().rpartition(b'\n')
+        self._log_offset += len(lines) + len(end)
+        self.gave_up = b'Lane change failed to settle' in lines
+        blocked, free = lines.rfind(b'no confident adjacent lane'), lines.rfind(b'Switching target to')
+        if blocked != free:      # both are -1 when neither was said
+            self.no_way_round = blocked > free
+
+    def why_still(self):
+        """(for good, reason) when the car stopped itself, or None. Short waits are part of normal driving."""
+        if self.finished or self.still_since is None:
+            return None
+        if self.gave_up:
+            return True, "the car didn't straighten out after the lane change"
+        still = self.now - self.still_since
+        if still < (.7 if self.moved else 3.):
+            return None
+
+        def old(rows, limit):
+            return not rows or self.now - rows[-1][0] > limit
+        if old(self.estimate, .3):
+            return False, 'no fresh position from the wheels and gyro'
+        if old(self.lane, 1.):
+            return False, 'no fresh camera picture'
+        if old([r for r in self.range[-20:] if r[1] is not None and not math.isnan(r[1])], .5):
+            return False, 'the distance sensor gives no reading'
+        if self.no_way_round:
+            return False, "there is a box ahead and the camera can't see a clear lane beside it"
+        return False, "the camera can't see the lane clearly enough"
+
     @classmethod
     def load(cls, path):
         run = cls(2 if 'task2' in Path(path).name else 1)
@@ -119,9 +164,12 @@ class RunData:
         lane = {0: 'right', 1: 'left'}.get(self.target[-1][1] if self.target else 0)
         last = self.range[-1][1] if self.range else math.inf
         near = f'Box at {last:.2f} m. ' if last is not None and math.isfinite(last) else ''
-        if self.stop and self.stop[-1][1]:
-            why = 'the range reading is missing' if last is None or math.isnan(last) else 'waiting for a fresh, valid sensor reading'
-            return f'Holding still: {why}.'
+        why = self.why_still()
+        if why:
+            place = f'at {self.truth[-1][1]:.1f} m: {why[1]}.' if self.truth else f'{why[1]}.'
+            if why[0]:
+                return f"Safety stop {place} It won't restart. Press End run."
+            return f'Waiting {place} ' + ('If this lasts, press End run.' if self.now - self.still_since > 3 else 'It goes on by itself when that clears.')
         if self.changing and self.changing[-1][1]:
             return f'{near}Changing to the {lane} lane.'
         if self.lane and not self.lane[-1][1]:

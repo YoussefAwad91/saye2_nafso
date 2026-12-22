@@ -88,6 +88,17 @@ def noise_rows(seed):
         ('Slow camera', 'Camera', '30 frames/s set', f"{h['camera_fps']:.0f} frames/s set", 'Car stops if lane is 0.5 s old')]
 
 
+class Status(W.QLabel):
+    """The large line at the top. A stop gets a coloured background so it is noticed."""
+    COLOURS = {'': 'transparent; color: #26241f', 'wait': '#f3d08a; color: #26241f', 'stop': '#b3261e; color: #ffffff'}
+
+    def setText(self, words, alert=''):
+        super().setText(words)
+        style = f'font-size: 19pt; font-weight: bold; border-radius: 6px; background: {self.COLOURS[alert]};' + (' padding: 8px 12px;' if alert else '')
+        if style != self.styleSheet():
+            self.setStyleSheet(style)
+
+
 class Menu(W.QComboBox):
     """A drop-down that opens inside the window. Below it, the Windows taskbar can cover the last entries."""
 
@@ -374,8 +385,8 @@ class Window(W.QMainWindow):
 
     def _right(self):
         side = self.right = W.QVBoxLayout()
-        self.status = W.QLabel('Choose the settings, then press Start car', wordWrap=True)
-        self.status.setStyleSheet('font-size: 19pt; font-weight: bold;')
+        self.status = Status(wordWrap=True)
+        self.status.setText('Choose the settings, then press Start car')
         self.status.setMinimumHeight(66)
         self.panel_button = W.QPushButton('◂  Hide settings', checkable=True, checked=True, toggled=self._show_panel)
         self.panel_button.setStyleSheet('QPushButton:checked { background: #e4e0d6; color: #26241f; font-weight: normal; }')
@@ -616,6 +627,7 @@ class Window(W.QMainWindow):
         elif self.process:
             before = self.run.state
             self.run.read_new(self.samples)
+            self.run.read_log(self._launch_log())
             state = self.run.state
             if self.stopping_since is None:
                 if state != before:
@@ -625,7 +637,7 @@ class Window(W.QMainWindow):
                 if state == 'ready' and self.start_when_ready:
                     self._drive()
                 elif state == 'driving':
-                    self.status.setText(self.run.status())
+                    self._say_status()
                     self.redraw()
                 elif state == 'stopped' and before != state:
                     self.redraw()
@@ -634,6 +646,13 @@ class Window(W.QMainWindow):
                 close_run(self.partition)
             if self.process.poll() is not None:
                 self._ended()
+
+    def _launch_log(self):
+        return self.samples.with_name(self.samples.name.replace('-samples.jsonl', '-launch.log'))
+
+    def _say_status(self, before=''):
+        why = self.run.why_still()
+        self.status.setText(before + self.run.status(), 'stop' if why and why[0] else 'wait' if why else '')
 
     def _ended(self):
         self.process.wait()
@@ -701,7 +720,10 @@ class Window(W.QMainWindow):
         self.put(self.run.task, noise, changed)
         self.proof.setText(self._proof(changed))
         self.redraw()
-        self.status.setText(plots.headline(self.result))
+        self.run.read_log(self._launch_log())
+        why = self.run.why_still()
+        self.status.setText(plots.headline(self.result) + (f". {'Safety stop' if why[0] else 'The car was waiting'}: {why[1]}." if why else ''),
+                            '' if not why else 'stop' if why[0] else 'wait')
         self.card.setText(self._card_html())
         self.tabs.setTabEnabled(1, True)
         self.tabs.setCurrentIndex(1)
@@ -750,7 +772,9 @@ class Window(W.QMainWindow):
         self.live.show(self.run, self.tab, self.sensors.checkedButton().text())
 
     def start_replay(self):
+        ended = self.run.still_since, self.run.gave_up, self.run.no_way_round
         self._begin(self.run.task)
+        self.replay_end = ended
         self.replay = self.samples.open()
         self.replay_from = time.monotonic()
         self._buttons()
@@ -765,7 +789,10 @@ class Window(W.QMainWindow):
         if not line:
             self.load(self.samples)
             return
-        self.status.setText('Replay. ' + self.run.status())
+        since, gave_up, no_way_round = self.replay_end
+        if since is not None and self.run.now >= since:
+            self.run.gave_up, self.run.no_way_round = gave_up, no_way_round
+        self._say_status('Replay. ')
         self.redraw()
 
     def export(self):

@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""The simulation window: choose a run, change its settings, watch it, read the result.
+"""The simulation window: opens the simulator with the car standing still, then starts and stops it.
 
-It starts the existing evaluator, which starts the existing launch file. It only reads the
-recording the evaluator writes, so nothing here can reach the robot.
+It starts the existing evaluator, which starts the existing launch file. It tells the evaluator
+start, stop or end, which only starts and stops time, and reads the recording. Nothing here can
+reach the programs that drive the car.
 """
 import argparse
 from datetime import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
 import time
 
 import numpy as np
-from PyQt5 import QtCore, QtGui, QtWidgets as W
+from PyQt5 import QtCore, QtWidgets as W
 import matplotlib
 matplotlib.use('Qt5Agg')
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as Canvas
@@ -167,6 +169,7 @@ class Live(Canvas):
 
     def __init__(self, cfg):
         self.fig = Figure(layout='constrained')
+        self.fig.get_layout_engine().set(hspace=.14)     # room for the sensor legend
         super().__init__(self.fig)
         self.cfg, self.task = cfg, None
 
@@ -183,8 +186,8 @@ class Live(Canvas):
                 (plots.WHEELS, 1.6, '--', 'Wheels only'), (plots.TRUE, 2.4, '-', 'True path'), (plots.FILTER, 2, '-', 'Where the car believes it is')]]
         self.dot, = self.road.plot([], [], 'o', ms=9, color=plots.TRUE)
         self.road.set(xlim=(0, plots.TAPE_END_M + .1), ylim=(-.62, .62), yticks=[-.4, 0, .4], xlabel='Along the road (m)')
-        self.road.legend(loc='lower center', bbox_to_anchor=(.5, 1), ncol=3)
-        self.close.set_title('Close-up, true scale, with the 2σ ellipse', fontsize=12)
+        self.road.legend(loc='lower center', bbox_to_anchor=(.5, 1), ncol=3, fontsize=11, columnspacing=1.2)
+        self.close.set_title('Close-up, with the 2σ ellipse', fontsize=12)
         self.close.set_aspect('equal', adjustable='box')
         self.close.set_ylim(-.62, .62)
         self.bodies = []
@@ -226,6 +229,9 @@ class Live(Canvas):
         now = tab['time_s'][-1]
         plots.draw_sensor(self.sensor, run, tab, sensor, self.cfg, (now - 15, now))
         self.sensor.set_xlim(max(0, now - 15), max(15, now))
+        # The legend is wider than its plot; outside the layout it does not push the other plots aside.
+        self.sensor.legend(loc='lower right', bbox_to_anchor=(1, 1.01), ncol=4, fontsize=10, borderaxespad=0,
+                           handlelength=1.3, columnspacing=1.2).set_in_layout(False)
         self.draw_idle()
 
 
@@ -237,6 +243,9 @@ class Window(W.QMainWindow):
         self.cfg = robot_config()
         self.process = self.run = self.samples = self.partition = None
         self.stopping_since = self.replay = None
+        self.opened = None          # what the open simulator was given
+        self.start_when_ready = False
+        self.next = None            # what to do once the open simulator has closed
         self.tab, self.result = {}, None
         body = W.QWidget()
         self.setCentralWidget(body)
@@ -247,6 +256,7 @@ class Window(W.QMainWindow):
         row.addLayout(self._right(), 1)
         self.timer = QtCore.QTimer(self, interval=250, timeout=self.tick)
         self.timer.start()
+        self.viewers.toggled.connect(self._show_changes)
         self._choice_changed()
 
     # ---- layout
@@ -279,7 +289,7 @@ class Window(W.QMainWindow):
             row.edited.connect(self._show_changes)
         for row in self._group('Main'):
             column.addWidget(row)
-        self.viewers = W.QCheckBox('Also open the 3D view and the car camera')
+        self.viewers = W.QCheckBox('Show the 3D view and the car camera', checked=True)
         column.addWidget(self.viewers)
         column.addSpacing(8)
         self.more_button = W.QPushButton('▸  More settings', objectName='more', checkable=True, toggled=self._show_more)
@@ -310,10 +320,12 @@ class Window(W.QMainWindow):
         line.addWidget(self.reset_all)
         side.addLayout(line)
         line = W.QHBoxLayout()
-        self.start_button = W.QPushButton('Start', objectName='start', clicked=self.start)
-        self.stop_button = W.QPushButton('Stop', objectName='stop', clicked=self.stop, enabled=False)
-        line.addWidget(self.start_button, 2)
-        line.addWidget(self.stop_button, 1)
+        self.start_button = W.QPushButton('Start car', objectName='start', clicked=self.start)
+        self.stop_button = W.QPushButton('Stop car', objectName='stop', clicked=self.stop, enabled=False)
+        self.end_button = W.QPushButton('End run', objectName='stop', clicked=self.end, enabled=False)
+        line.addWidget(self.start_button, 3)
+        line.addWidget(self.stop_button, 2)
+        line.addWidget(self.end_button, 2)
         side.addLayout(line)
         return side
 
@@ -332,7 +344,7 @@ class Window(W.QMainWindow):
 
     def _right(self):
         side = W.QVBoxLayout()
-        self.status = W.QLabel('Choose a run and press Start', wordWrap=True)
+        self.status = W.QLabel('Choose the settings, then press Start car', wordWrap=True)
         self.status.setStyleSheet('font-size: 19pt; font-weight: bold;')
         self.status.setMinimumHeight(66)
         side.addWidget(self.status)
@@ -405,10 +417,10 @@ class Window(W.QMainWindow):
         for row in self.rows.values():
             row.use_for(self.task, self.level)
         self._show_changes()
-        if self.process is None and self.result is None:
+        if self.setting_up and self.result is None:
             self.live.preview(self.task)
 
-    def _show_changes(self):
+    def _show_changes(self, *_):
         """One line above Start: what differs from normal, or what must be fixed first."""
         clash = run_settings.clash(self.changed())
         for name, row in self.rows.items():
@@ -417,8 +429,10 @@ class Window(W.QMainWindow):
         names = [self.rows[n].setting.name for n in self.changed()]
         self.changes.setText(f"Fix first: {', '.join(wrong)}" if wrong else f"Changed: {', '.join(names)}" if 0 < len(names) < 4 else f"Changed: {', '.join(names[:3])} and {len(names) - 3} more" if names else 'All settings are normal')
         self.changes.setStyleSheet(f"color: {WRONG if wrong else CHANGED if names else '#5d5a52'}; font-weight: {'bold' if wrong or names else 'normal'};")
-        self.reset_all.setEnabled(self.process is None and bool(wrong or names))
-        self.start_button.setEnabled(self.process is None and not wrong)
+        self.reset_all.setEnabled(self.setting_up and bool(wrong or names))
+        self.start_button.setEnabled(not wrong and self.replay is None and not self.driving and self.stopping_since is None)
+        if self.process and self.setting_up and self.stopping_since is None:
+            self.status.setText(self._opening_words())
         self._fill_noise()
 
     def _fill_noise(self):
@@ -451,24 +465,73 @@ class Window(W.QMainWindow):
         if name:
             try:
                 self.put(**run_settings.load(name))
-                self.status.setText(f'Loaded {Path(name).stem}. Press Start to run it.')
+                self.status.setText(f'Loaded {Path(name).stem}. Press Start car to run it.')
             except (ValueError, OSError) as problem:
                 self.status.setText(f'Not loaded. {problem}')
 
     # ---- running
+    @property
+    def driving(self):
+        return self.process is not None and self.run.state == 'driving'
+
+    @property
+    def setting_up(self):
+        """True while settings may change: before the car has moved, and between runs."""
+        return self.process is None or self.run.state in (None, 'opening', 'ready')
+
+    def wanted(self):
+        return dict(task=self.task, level=self.level, seed=self.seed(), changed=self.changed(), viewers=self.viewers.isChecked())
+
+    def _opening_words(self):
+        if self.wanted() != self.opened:
+            return 'Your changes need the simulator to open again. Start car does that first, then drives.'
+        if self.run.state == 'ready':
+            return 'Ready. The car is standing still. Change the settings if you like, then press Start car.'
+        return 'Opening the simulator. The car starts when it is ready.' if self.start_when_ready else 'Opening the simulator. The car stands still until you press Start car.'
+
     def start(self):
+        """Start the car, or let it continue after Stop car."""
+        if self.process is None:
+            self.open_simulator(start=True)
+        elif self.setting_up and self.wanted() != self.opened:
+            self.end(then=lambda: self.open_simulator(start=True))
+        elif self.run.state in ('ready', 'stopped'):
+            self._drive()
+        else:
+            self.start_when_ready = True
+            self.status.setText(self._opening_words())
+
+    def _drive(self):
+        self.start_when_ready = False
+        self.tell('start')
+        graph = plots.graph_folder(self.opened['task'], run_settings.NOISE[self.opened['level']][0])
+        if self.run.state == 'ready' and not (graph / 'ros_nodes.csv').exists():   # once per kind of run; it briefly listens to every topic
+            self.graph = subprocess.Popen([sys.executable, str(ROOT / 'scripts/ros_graph.py'), str(graph), '--wait', '4'],
+                                          env=self.env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT)
+        self.start_button.setEnabled(False)
+
+    def tell(self, word):
+        try:
+            self.process.stdin.write(word + '\n')
+            self.process.stdin.flush()
+        except OSError:      # it has just ended by itself
+            pass
+
+    def open_simulator(self, start=False):
+        """Open everything with the car standing still."""
         if other_simulators():
-            self.status.setText('Another simulation is already running. Close it first.')
+            self.status.setText('Another simulation is already open. Close it, then press Start car.')
             return
-        task, level, seed, changed = self.task, self.level, self.seed(), self.changed()
+        self.opened, self.start_when_ready = self.wanted(), start
+        task, level, seed, changed = (self.opened[k] for k in ('task', 'level', 'seed', 'changed'))
         noisy = run_settings.NOISE[level][0]
         folder = RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_task{task}_{level.lower()}_seed{seed}"
         folder.mkdir(parents=True)
         self.partition = f'window_{os.getpid()}_{int(time.time())}'
-        env = dict(os.environ, GZ_PARTITION=self.partition, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '92'))
+        self.env = dict(os.environ, GZ_PARTITION=self.partition, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '92'))
         command = [sys.executable, str(ROOT / 'scripts/evaluate_simulation.py'), '--task', str(task),
-                   '--noisy', noisy, '--seed', str(seed), '--output', str(folder)]
-        if self.viewers.isChecked():
+                   '--noisy', noisy, '--seed', str(seed), '--output', str(folder), '--hold']
+        if self.opened['viewers']:
             command.append('--viewers')
         run_settings.save(folder / 'settings.json', task, level, changed)
         extra = run_settings.ros_parameters(changed)
@@ -476,14 +539,12 @@ class Window(W.QMainWindow):
             (folder / 'settings.yaml').write_text(yaml.safe_dump(extra))
             command += ['--extra-params', str(folder / 'settings.yaml')]
         self.log = (folder / 'window.log').open('w')
-        self.process = subprocess.Popen(command, env=env, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
-        graph = plots.graph_folder(task, noisy)
-        if not (graph / 'ros_nodes.csv').exists():   # once per kind of run; it briefly listens to every topic
-            self.graph = subprocess.Popen([sys.executable, str(ROOT / 'scripts/ros_graph.py'), str(graph), '--wait', '12'],
-                                          env=env, stdout=self.log, stderr=subprocess.STDOUT)
+        self.process = subprocess.Popen(command, env=self.env, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT,
+                                        text=True, start_new_session=True)
         self.samples = folder / f'task{task}-{noisy}-{seed}-samples.jsonl'
         self._begin(task)
-        self.status.setText('Starting the simulator')
+        self.live.preview(task)
+        self.status.setText(self._opening_words())
 
     def _begin(self, task):
         self.run, self.tab, self.result, self.replay, self.stopping_since = RunData(task), {}, None, None, None
@@ -493,30 +554,53 @@ class Window(W.QMainWindow):
         self._buttons()
 
     def _buttons(self):
-        busy = self.process is not None
-        self.inputs.setEnabled(not busy)
+        busy, closing = self.process is not None, self.stopping_since is not None
+        self.inputs.setEnabled(self.setting_up and not closing and self.replay is None)
         self._show_changes()
-        self.stop_button.setEnabled(busy or self.replay is not None)
+        self.start_button.setText('Continue' if busy and self.run.state == 'stopped' else 'Start car')
+        self.stop_button.setEnabled(self.driving and not closing)
+        self.end_button.setEnabled((busy and not closing) or self.replay is not None)
+        self.end_button.setText('End replay' if self.replay is not None else 'Close simulator' if busy and self.setting_up else 'End run')
         self.export_button.setEnabled(not busy and self.result is not None)
         self.replay_button.setEnabled(not busy and self.result is not None)
 
     def stop(self):
+        """Stop the car where it is. The simulator stays open and Start car continues."""
+        self.tell('stop')
+        self.stop_button.setEnabled(False)
+
+    def end(self, _=False, then=None):
+        """Close the simulator, or leave the replay."""
         if self.replay is not None:
             self.load(self.samples)
         elif self.process and self.stopping_since is None:
+            self.next = then
             self.stopping_since = time.monotonic()
-            self.process.send_signal(signal.SIGINT)
-            self.status.setText('Stopping the simulator')
+            self.tell('end')
+            self._buttons()
+            self.status.setText('Opening the simulator again with your settings' if then else 'Closing the simulator')
 
     def tick(self):
         if self.replay is not None:
             self._replay_tick()
         elif self.process:
+            before = self.run.state
             self.run.read_new(self.samples)
-            if self.stopping_since is None and self.run.now:
-                self.status.setText(self.run.status())
-                self.redraw()
-            if self.stopping_since and time.monotonic() - self.stopping_since > 25:
+            state = self.run.state
+            if self.stopping_since is None:
+                if state != before:
+                    self._buttons()
+                    if before == 'ready':
+                        self.live.task = None      # draw the axes again for the run
+                if state == 'ready' and self.start_when_ready:
+                    self._drive()
+                elif state == 'driving':
+                    self.status.setText(self.run.status())
+                    self.redraw()
+                elif state == 'stopped' and before != state:
+                    self.redraw()
+                    self.status.setText(f'Stopped at {self.run.truth[-1][1]:.1f} m. Press Continue or End run. This run no longer counts as a pass.')
+            elif time.monotonic() - self.stopping_since > 25:
                 close_run(self.partition)
             if self.process.poll() is not None:
                 self._ended()
@@ -525,21 +609,34 @@ class Window(W.QMainWindow):
         self.process.wait()
         close_run(self.partition)
         self.log.close()
-        self.process = None
-        if self.samples.exists() and self.samples.stat().st_size and self.run.truth:
+        self.run.read_new(self.samples)
+        state, then, asked = self.run.state, self.next, self.stopping_since is not None
+        self.process = self.next = self.stopping_since = None
+        self.start_when_ready = False
+        folder = self.samples.parent
+        if state in ('driving', 'stopped') and self.run.truth:
             self.load(self.samples)
-        else:
-            self.status.setText(f'The simulator did not start. The reason is in {self.samples.parent.name}/window.log')
+        elif asked or state == 'ready':
+            shutil.rmtree(folder, ignore_errors=True)     # opened by this window and never driven
+            self.status.setText('The simulator is closed. Press Start car to open it again and drive.')
             self._buttons()
+        else:
+            self.status.setText(f'The simulator did not start. The reason is in {folder.name}/window.log')
+            self._buttons()
+        if then:
+            then()
 
     def closeEvent(self, event):
         if self.process:
-            self.stop()
+            self.tell('end')
             try:
                 self.process.wait(timeout=25)
             except subprocess.TimeoutExpired:
                 pass
             close_run(self.partition)
+            if self.setting_up:
+                self.log.close()
+                shutil.rmtree(self.samples.parent, ignore_errors=True)
         event.accept()
 
     # ---- looking at a finished run
@@ -547,9 +644,14 @@ class Window(W.QMainWindow):
         folder = W.QFileDialog.getExistingDirectory(self, 'Open a run folder', str(RESULTS if RESULTS.exists() else ROOT.parent))
         if folder:
             try:
-                self.load(plots.find_samples(folder))
+                samples = plots.find_samples(folder)
             except IndexError:
                 self.status.setText('That folder has no recorded run')
+                return
+            if self.process:
+                self.end(then=lambda: self.load(samples))
+            else:
+                self.load(samples)
 
     def load(self, samples):
         self.samples, self.replay = Path(samples), None
@@ -661,6 +763,8 @@ def main():
     window.show()
     if args.open:
         window.load(plots.find_samples(args.open))
+    elif not args.picture:
+        QtCore.QTimer.singleShot(300, window.open_simulator)
     if args.picture:
         def grab():
             args.picture.mkdir(parents=True, exist_ok=True)

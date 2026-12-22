@@ -9,13 +9,16 @@ Everything here is tested in simulation only. The real car has not been tested w
 
 ## Start
 
-Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. From the repository:
+Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. There are two ways to start, and they open the same thing:
+
+- **In Windows:** double-click `Start simulation.bat` in this folder. It is a Windows file, so it gives errors in the Ubuntu terminal.
+- **In the Ubuntu terminal:** go to this folder with `cd`, then run:
 
 ```bash
 bash start.sh
 ```
 
-On Windows, double-click `Start simulation.bat` instead. Either one builds the workspace and opens everything: the simulator, the car's camera and the settings window. **The car stands still until you press Start car.**
+Either one builds the workspace and opens the simulator, the car's camera and the settings window. **The car stands still until you press Start car.**
 
 1. Pick the task and how hard the run should be: **Clean**, **Normal** or **Harsh**.
 2. Change any setting you like. Each one says what a higher or lower value does, and refuses values that make no sense.

@@ -3,6 +3,7 @@
 import copy
 import math
 import random
+from harsh_model import traction
 
 import rclpy
 from rclpy.node import Node
@@ -13,7 +14,7 @@ from sensor_msgs.msg import Imu, JointState
 class SensorNoiseAdapter(Node):
     def __init__(self):
         super().__init__('sensor_noise_adapter')
-        for name, value in [('seed', 21), ('noisy', True), ('encoder_cpr', 453.2),
+        for name, value in [('seed', 21), ('noisy', True), ('harsh', False), ('encoder_cpr', 453.2),
                             ('gyro_noise_std', .001), ('gyro_bias_std', .003), ('wheel_calibration_error', .005)]:
             self.declare_parameter(name, value)
         self.seed = self.get_parameter('seed').value
@@ -34,6 +35,8 @@ class SensorNoiseAdapter(Node):
     def reset(self):
         self.rng = random.Random(self.seed + 1009)
         self.bias = self.rng.gauss(0, self.bias_std) if self.noisy else 0.
+        self.slip_previous = None
+        self.slip_angles = None
         self.previous = None
         self.imu_time = None
 
@@ -49,6 +52,21 @@ class SensorNoiseAdapter(Node):
             return
         if len(msg.position) != len(msg.name) or not all(map(math.isfinite, msg.position)):
             return
+        if self.get_parameter('harsh').value:
+            # Effective slip proxy: encoder rotation exceeds ground rolling rotation.
+            actual = list(msg.position)
+            if self.slip_previous is None:
+                self.slip_angles = actual[:]
+            else:
+                sides = {'left_wheel_joint': 0, 'right_wheel_joint': 1}
+                angles = []
+                for name, a, b, c in zip(msg.name, self.slip_angles, actual, self.slip_previous):
+                    scale = traction(self.seed, t, sides[name]) if name in sides else 1.
+                    angles.append(a + (b-c)/scale)
+                self.slip_angles = angles
+            self.slip_previous = actual
+            msg = copy.deepcopy(msg)
+            msg.position = self.slip_angles[:]
         out = copy.deepcopy(msg)
         if not self.noisy:
             self.joint_pub.publish(out)

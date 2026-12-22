@@ -41,6 +41,10 @@ class MissionManagerNode(Node):
         publish_rate = float(self.get_parameter('publish_rate_hz').value)
         self._validate_parameters(publish_rate)
 
+        self.declare_parameter('finish_x_m', 10.55)
+        self.finish_x = float(self.get_parameter('finish_x_m').value)
+        if not math.isfinite(self.finish_x) or not 10.5 <= self.finish_x <= 10.6:
+            raise ValueError('finish_x_m must be finite and in [10.5, 10.6]')
         self.declare_parameter('required_switches', 0)
         self.required_switches = self.get_parameter('required_switches').value
         self.finished = False
@@ -101,11 +105,11 @@ class MissionManagerNode(Node):
         position = message.pose.pose.position
         self.latest_position = (position.x, position.y)
         self._maybe_rearm()
-        if (not self.finished and position.x >= 10.0435
+        if (not self.finished and position.x >= self.finish_x
                 and self.completed_switches >= self.required_switches
                 and not self.lane_change_active and self.target_lane == 0):
             self.finished = True
-            self.get_logger().info('FINISHED: estimated rear envelope crossed x=10 m')
+            self.get_logger().info(f'FINISHED: estimated axle reached fixed stop x={self.finish_x:.2f} m')
 
     def _on_lane_change_active(self, message):
         if self.lane_change_active and not message.data:

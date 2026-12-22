@@ -53,13 +53,14 @@
       </link>
     </model>
 
-    <!-- Black tape lines, 10.0 m long, visual only -->
+    <!-- Black tape lines, 12.0 m long (x = 0 to 12), visual only. The camera loses the lane about
+         0.5 m before the tape ends, so the tape runs well past the 10.55 m stop point. -->
     <model name="lane_tape">
       <static>true</static>
       <link name="link">
         <visual name="tape_right_edge">
-          <pose>5.5 -0.4 0.001 0 0 0</pose>
-          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
+          <pose>6.0 -0.4 0.001 0 0 0</pose>
+          <geometry><box><size>12.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>
@@ -67,8 +68,8 @@
           </material>
         </visual>
         <visual name="tape_centre">
-          <pose>5.5 0.0 0.001 0 0 0</pose>
-          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
+          <pose>6.0 0.0 0.001 0 0 0</pose>
+          <geometry><box><size>12.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>
@@ -76,8 +77,8 @@
           </material>
         </visual>
         <visual name="tape_left_edge">
-          <pose>5.5 0.4 0.001 0 0 0</pose>
-          <geometry><box><size>11.0 0.02 0.002</size></box></geometry>
+          <pose>6.0 0.4 0.001 0 0 0</pose>
+          <geometry><box><size>12.0 0.02 0.002</size></box></geometry>
           <material>
             <ambient>0.02 0.02 0.02 1</ambient>
             <diffuse>0.02 0.02 0.02 1</diffuse>

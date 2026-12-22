@@ -1,8 +1,10 @@
 """Choose an available adjacent lane when an obstacle blocks the current lane."""
 
 import math
+import signal
 
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from interfaces.msg import LaneInfo, ObstacleInfo
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -198,12 +200,14 @@ class MissionManagerNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
+    # Ctrl+C only sets a flag, so the message being handled is finished before closing.
+    closing = []
+    signal.signal(signal.SIGINT, lambda *_: closing.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     node = MissionManagerNode()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+        while rclpy.ok() and not closing:
+            rclpy.spin_once(node, timeout_sec=0.1)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

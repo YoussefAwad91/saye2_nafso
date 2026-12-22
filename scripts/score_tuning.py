@@ -6,6 +6,8 @@ from run_data import robot_config
 from summarize_run import rectangle, separation, pose
 
 ROBOT = robot_config()
+START = {1: (0.15, 0.0), 2: (0.15, -0.2)}   # where sim.launch.py places the car
+CORNER = math.hypot(max(ROBOT['front'], ROBOT['rear']), ROBOT['half_width'])   # farthest corner from the axle
 
 
 def geometry(sample, task=2):
@@ -17,9 +19,30 @@ def geometry(sample, task=2):
             min((v[0] for v in poly)))
 
 
+def between(truth, velocities, clearances):
+    """Smallest clearance the car can have had between recorded poses.
+
+    A corner that covers a path of length s between two poses is never farther than s/2 from one of them.
+    """
+    low = math.inf
+    for i in range(1, len(truth)):
+        dt = truth[i][0] - truth[i - 1][0]
+        speed = max(v + CORNER * abs(w) for _, v, w in velocities[i - 1:i + 1])
+        low = min(low, min(clearances[i - 1:i + 1]) - speed * max(dt, 0) / 2)
+    return low
+
+
+def closing_problems(log):
+    """Programs that crashed while closing, or that never reported closing."""
+    started = set(re.findall(r'\[([\w.-]+)\]: process started with pid', log))
+    clean = set(re.findall(r'\[([\w.-]+)\]: process has finished cleanly', log))
+    return sorted(started - clean)
+
+
 def score(samples, summary, task=2):
     truth = []
     road = box = 1000000000.0
+    roads, gaps_to_box = [], []
     finish = None
     active = False
     cycles = 0
@@ -46,6 +69,8 @@ def score(samples, summary, task=2):
             r, b, rear = geometry(v, task)
             road = min(road, r)
             box = min(box, b)
+            roads.append(r)
+            gaps_to_box.append(b)
             if finish is None and rear >= 10:
                 finish = v[0]
         elif t == 'lane_change_active':
@@ -77,6 +102,8 @@ def score(samples, summary, task=2):
         reasons.append('nonfinite_truth')
     if truth and any((b[0] - a[0] > 0.15 or b[0] < a[0] for a, b in zip(truth, truth[1:]))):
         reasons.append('truth_coverage_gap')
+    if truth and (math.dist(truth[0][1:3], START[task]) > 0.01 or abs(truth[0][3]) > 0.02):
+        reasons.append('start_not_recorded')
     if len(actuator) != 2 or any((v != 0.0 for v in actuator.values())):
         reasons.append('effective_actuator_not_zero')
     tail = [v for v in velocities if truth and v[0] >= truth[-1][0] - 0.5]
@@ -91,8 +118,12 @@ def score(samples, summary, task=2):
         reasons.append('finish_not_sustained')
     if road < 0:
         reasons.append('outer_tape_overlap')
+    elif between(truth, velocities, roads) < 0:
+        reasons.append('outer_tape_too_close_to_tell')
     if box <= 0:
         reasons.append('box_overlap')
+    elif between(truth, velocities, gaps_to_box) <= 0:
+        reasons.append('box_too_close_to_tell')
     if task == 2 and (cycles != 2 or active):
         reasons.append('two_settled_changes_missing')
     if task == 1 and (cycles or active):
@@ -111,6 +142,8 @@ def score(samples, summary, task=2):
     running = log.split('user interrupted with ctrl-c')[0]
     if set(re.findall(r'\[([\w.-]+)-\d+\]: process has (?:died|finished)', running)) - {'create'}:
         reasons.append('program_ended_early')
+    if closing_problems(log):
+        reasons.append('program_closed_badly')
     if summary['launch_exit'] != 0:
         reasons.append('launch_exit')
     gaps = [b - a for a, b in zip(lane_times, lane_times[1:])]

@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace as S
 from collections import deque
+
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src/gazebo/scripts'))
 from harsh_model import scenario, traction, delay
@@ -219,6 +222,45 @@ def test_historical_finish_crossing_cannot_pass_after_rollback(tmp_path):
     for text in (ended, ended.replace('finished cleanly', 'died')):
         log.write_text(placed + text + stop)
         assert 'program_ended_early' in run(10.1)
+
+
+def _recording(tmp_path, poses, log=''):
+    """Task 1 recording from (time, x, y, speed) rows."""
+    import json
+    samples = tmp_path / 'task1-true-21-samples.jsonl'
+    samples.with_name('task1-true-21-launch.log').write_text(log)
+    samples.write_text(''.join(json.dumps(
+        {'topic': 'evaluation/ground_truth',
+         'message': {'header': {'stamp': {'sec': int(t), 'nanosec': round(t % 1 * 1e9)}},
+                     'pose': {'pose': {'position': {'x': x, 'y': y}, 'orientation': {'w': 1., 'x': 0., 'y': 0., 'z': 0.}}},
+                     'twist': {'twist': {'linear': {'x': v, 'y': 0.}, 'angular': {'z': 0.}}}}}) + '\n' for t, x, y, v in poses))
+    from score_tuning import score
+    return score(samples, {'reason': 'mission_finish', 'launch_exit': 0, 'wall_s': 1.}, 1)['failure'].split(';')
+
+
+def test_a_crossing_between_two_recorded_poses_cannot_pass(tmp_path):
+    edge = .2 - .01 - .1066   # the car's side is on the tape here
+    close = [(0., .15, 0., 0.), (.1, .16, edge - .002, .25), (.2, .185, edge - .002, .25)]
+    assert 'outer_tape_too_close_to_tell' in _recording(tmp_path, close)
+    assert 'outer_tape_overlap' not in _recording(tmp_path, close)
+    roomy = [(t, x, 0., v) for t, x, _, v in close]
+    assert not any('tape' in r for r in _recording(tmp_path, roomy))
+
+
+def test_recording_must_begin_before_the_car_moves(tmp_path):
+    assert 'start_not_recorded' in _recording(tmp_path, [(0., .4, 0., .25), (.1, .42, 0., .25)])
+    assert 'start_not_recorded' not in _recording(tmp_path, [(0., .15, 0., 0.), (.1, .15, 0., 0.)])
+
+
+def test_a_crash_while_closing_cannot_pass(tmp_path):
+    poses = [(0., .15, 0., 0.), (.1, .15, 0., 0.)]
+    began = '[INFO] [localization_node-14]: process started with pid [9]\n'
+    stop = '[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n'
+    fine = '[INFO] [localization_node-14]: process has finished cleanly [pid 9]\n'
+    crash = "[ERROR] [localization_node-14]: process has died [pid 9, exit code -11, cmd 'x'].\n"
+    assert 'program_closed_badly' not in _recording(tmp_path, poses, began + stop + fine)
+    for end in ('', crash):
+        assert 'program_closed_badly' in _recording(tmp_path, poses, began + stop + end)
 
 
 def test_slip_proxy_uses_joint_names_not_message_order():

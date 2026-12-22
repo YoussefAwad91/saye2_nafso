@@ -79,7 +79,7 @@ The true position (`evaluation/ground_truth`) is only used to judge a run. No pr
 | Total mass | 0.968 kg |
 | Camera tilt | 0.480 rad (27.5°) down |
 
-The lane detector uses the camera's tilt and field of view to turn pixels into metres, so update it if the camera mount changes. The base is MDF and the other plates are PLA. Masses come from datasheets and shop listings, the encoder brackets are an estimate, and the power bank position is a guess. The real car's settings are in `src/bringup/config/params.yaml`; compare its wheel values with the real wheels before driving.
+The lane detector uses the camera's tilt and field of view to turn pixels into metres, so update it if the camera mount changes. The base is MDF and the other plates are PLA. Masses come from datasheets and shop listings, the encoder brackets are an estimate, and the power bank position is a guess. The real car's settings are in `src/bringup/config/params.yaml` and use the same measured wheel values. They have not been driven yet, so make the first real drive a slow test.
 
 ## Corridor floor
 

@@ -15,11 +15,15 @@ Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. From 
 bash start.sh
 ```
 
-This builds the workspace and opens the simulation window.
+On Windows, double-click `Start simulation.bat` instead. Either one builds the workspace and opens everything: the simulator, the car's camera and the settings window. **The car stands still until you press Start car.**
 
 1. Pick the task and how hard the run should be: **Clean**, **Normal** or **Harsh**.
 2. Change any setting you like. Each one says what a higher or lower value does, and refuses values that make no sense.
-3. Press Start, then read the result and the plots when the run ends.
+3. Press **Start car**. If you changed something, the simulator opens again with your settings first, which takes about 10 seconds.
+4. **Stop car** freezes the car where it is and **Continue** lets it go on. **End run** closes the simulator and shows what was recorded.
+5. Read the result and the plots when the run ends. Closing the window closes everything.
+
+A run you stopped on the way is kept, but it never counts as a pass. The window does not open RViz, because RViz crashes while closing and that would fail the run.
 
 The window never edits a source file. Each run gets its own folder in `results/` with the settings it used, and after the run the window checks that the car's programs really received them.
 
@@ -111,7 +115,7 @@ python3 scripts/run_many.py results/many --tasks 2 --noise true harsh --seeds 21
 python3 scripts/turn_distance.py          # a calculation: how close a box may be, by speed
 ```
 
-`scripts/score_tuning.py` holds the pass rules. A run passes only if the whole car is past the line and stays stopped, never touches a box or crosses an outer tape, finishes both lane changes, uses exactly the settings it was given, and every program runs and closes without an error. `scripts/tune_simulation.py` searches the lane-change settings, one simulation at a time.
+`scripts/score_tuning.py` holds the pass rules. A run passes only if the whole car is past the line and stays stopped, never touches a box or crosses an outer tape, finishes both lane changes, was never stopped by hand, uses exactly the settings it was given, and every program runs and closes without an error. Clearances are checked between the recorded positions too. `scripts/tune_simulation.py` searches the lane-change settings, one simulation at a time.
 
 ## Tests
 

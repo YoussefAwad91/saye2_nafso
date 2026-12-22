@@ -14,7 +14,7 @@ def geometry(sample, task=2):
             min((v[0] for v in poly)))
 
 
-def score(samples, summary):
+def score(samples, summary, task=2):
     truth = []
     road = box = 1000000000.0
     finish = None
@@ -40,7 +40,7 @@ def score(samples, summary):
             velocities.append((v[0], math.hypot(tw['linear']['x'], tw['linear']['y']),
                                tw['angular']['z']))
             finite = finite and all((math.isfinite(x) for x in v + velocities[-1]))
-            r, b, rear = geometry(v)
+            r, b, rear = geometry(v, task)
             road = min(road, r)
             box = min(box, b)
             if finish is None and rear >= 10:
@@ -90,8 +90,10 @@ def score(samples, summary):
         reasons.append('outer_tape_overlap')
     if box <= 0:
         reasons.append('box_overlap')
-    if cycles != 2 or active:
+    if task == 2 and (cycles != 2 or active):
         reasons.append('two_settled_changes_missing')
+    if task == 1 and (cycles or active):
+        reasons.append('unexpected_lane_change')
     if not finished:
         reasons.append('mission_not_finished')
     if cmd != (0.0, 0.0):

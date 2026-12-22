@@ -6,6 +6,8 @@ import math
 from pathlib import Path
 import sys
 
+from run_data import robot_config
+
 
 def rectangle(x,y,yaw,rear,front,halfwidth):
     c,s=math.cos(yaw),math.sin(yaw)
@@ -31,6 +33,7 @@ def pose(msg):
 
 
 def summarize(path):
+    cfg=robot_config(); radius,track=cfg['radius'],cfg['track']
     truth=[]; estimate=[]; wheels=[]; lane_errors=[]; speeds=[]; active=False
     for line in path.open():
         row=json.loads(line); t,m=row['topic'],row['message']
@@ -50,14 +53,14 @@ def summarize(path):
     obstacle=[rectangle(x,y,0,.1,.1,.1) for x,y in [(4,-.2),(8,.2)]] if task==2 else []
     road=1e9; obstacle_gap=1e9; touches=0; previous=set()
     for stamp,x,y,yaw in truth:
-        polygon=rectangle(x,y,yaw,.0449,.2201,.10345)
+        polygon=rectangle(x,y,yaw,cfg['rear'],cfg['front'],cfg['half_width'])
         road=min(road,halfroad-.01-max(abs(v[1]) for v in polygon))
         for box in obstacle: obstacle_gap=min(obstacle_gap,separation(polygon,box))
         current=set()
         for side in (-1,1):
             # Conservative full wheel projection; actual tire contact patch is unmeasured.
-            cx=x-math.sin(yaw)*side*.1768/2; cy=y+math.cos(yaw)*side*.1768/2
-            tire=rectangle(cx,cy,yaw,.0449,.0449,.015)
+            cx=x-math.sin(yaw)*side*track/2; cy=y+math.cos(yaw)*side*track/2
+            tire=rectangle(cx,cy,yaw,radius,radius,.015)
             for boundary in ([-.4,0,.4] if task==2 else [-.2,.2]):
                 if min(v[1] for v in tire)<=boundary+.01 and max(v[1] for v in tire)>=boundary-.01:
                     current.add((side,boundary))
@@ -77,7 +80,7 @@ def summarize(path):
     previous=None
     for stamp,left,right in wheels:
         if previous is not None:
-            dt=stamp-previous[0]; v=.0449*(previous[1]+previous[2])/2; w=.0449*(previous[2]-previous[1])/.1768
+            dt=stamp-previous[0]; v=radius*(previous[1]+previous[2])/2; w=radius*(previous[2]-previous[1])/track
             x+=v*dt*math.cos(yaw+w*dt/2); y+=v*dt*math.sin(yaw+w*dt/2); yaw+=w*dt
         dead.append((stamp,x,y,yaw)); previous=(stamp,left,right)
     result={'truth_final':truth[-1],'minimum_outer_tape_envelope_clearance_m':road,

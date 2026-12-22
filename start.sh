@@ -2,7 +2,10 @@
 # ROS 2 Jazzy + Gazebo Harmonic; run in Linux/WSL, from any directory.
 set -eo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ $# == 0 ]]; then
+WINDOW=false
+if [[ $# == 0 && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && python3 -c 'import PyQt5.QtWidgets, matplotlib' 2>/dev/null; then
+  WINDOW=true
+elif [[ $# == 0 ]]; then
   printf 'Task 1: single lane\nTask 2: obstacle avoidance\n'
   read -rp 'Choose task [1/2]: ' task
   set -- "task:=$task"
@@ -47,4 +50,5 @@ cd "$WS"
 # Incremental colcon build also notices edits; avoid a stale-install heuristic.
 colcon build --symlink-install --event-handlers console_cohesion+
 source install/setup.bash
+if [[ "$WINDOW" == true ]]; then exec python3 "$ROOT/scripts/simulation_window.py"; fi
 exec ros2 launch gazebo sim.launch.py "$@"

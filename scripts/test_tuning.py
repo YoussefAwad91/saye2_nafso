@@ -79,6 +79,32 @@ def test_optional_params_last_and_noise_routing(tmp_path):
             assert bool(bridge['remappings']) == (noise == 'harsh')
 
 
+def test_harsh_wheel_errors_reach_the_wheels():
+    import importlib.util
+    import rclpy
+    from launch import LaunchContext
+    from launch.actions import ExecuteProcess
+    from launch.utilities import perform_substitutions
+    spec = importlib.util.spec_from_file_location('sim_launch',
+                                                  ROOT / 'src/gazebo/launch/sim.launch.py')
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for noise, topic in [('true', 'wheel_commands'), ('harsh', 'simulation/delayed_wheel_commands')]:
+        c = LaunchContext()
+        c.launch_configurations.update(task='2', headless='true', camera='true', rviz='true',
+                                       noisy=noise, seed='21', extra_params='', floor='plain')
+        commands = [[perform_substitutions(c, word) for word in a.cmd]
+                    for a in m.launch_setup(c) if type(a) is ExecuteProcess]
+        command = next(w for w in commands if w[1].endswith('wheel_command_bridge.py'))
+        ros = rclpy.context.Context()
+        rclpy.init(args=command[2:], context=ros)
+        node = rclpy.create_node('wheel_command_bridge_node', context=ros,
+                                 automatically_declare_parameters_from_overrides=True)
+        assert node.get_parameter('wheel_command_topic').value == topic
+        node.destroy_node()
+        rclpy.shutdown(context=ros)
+
+
 def test_corridor_only_swaps_the_floor_and_the_light():
     import importlib.util
     import xml.etree.ElementTree as ET

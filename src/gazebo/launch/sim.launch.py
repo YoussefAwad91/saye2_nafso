@@ -136,7 +136,8 @@ def launch_setup(context, *args, **kwargs):
     sensor_adapter = ExecuteProcess(cmd=['python3', os.path.join(gz_share, 'scripts', 'sensor_noise_adapter.py')] + noise_args, output='screen')
     command_args = ['python3', wheel_command_adapter, '--ros-args', '--params-file', params_file]
     if harsh:
-        command_args += ['-p', 'wheel_command_topic:=simulation/delayed_wheel_commands']
+        # Name the node: a plain -p loses to the value written for this node in sim_params.yaml.
+        command_args += ['-p', 'wheel_command_bridge_node:wheel_command_topic:=simulation/delayed_wheel_commands']
     command_args += ['--params-file', extra] if extra else []
     wheel_command_bridge = ExecuteProcess(cmd=command_args, output='screen')
 

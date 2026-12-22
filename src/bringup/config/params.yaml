@@ -25,7 +25,7 @@ obstacle_detector_node:
 lane_controller_node:
   ros__parameters:
     lane_info_topic: lane_info                 # Input lane estimate.
-    odom_topic: odom                           # Input robot odometry.
+    odom_topic: localization/odom                           # Input robot odometry.
     target_lane_topic: target_lane             # Mission manager's desired lane.
     cmd_vel_topic: cmd_vel                     # Published velocity command.
     lane_change_active_topic: lane_change_active  # Lane-change state sent to the mission manager.
@@ -53,7 +53,7 @@ mission_manager_node:
   ros__parameters:
     lane_info_topic: lane_info          # Input lane and adjacent-lane estimates.
     obstacle_info_topic: obstacle_info  # Input obstacle state.
-    odom_topic: odom                    # Input robot position used for rearm distance.
+    odom_topic: localization/odom                    # Input robot position used for rearm distance.
     target_lane_topic: target_lane      # Published desired lane.
     lane_change_active_topic: lane_change_active  # Controller state used to gate obstacle rearming.
     start_lane: right                   # Initial lane: right or left.

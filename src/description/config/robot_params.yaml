@@ -1,6 +1,8 @@
 # From the Saye2Nafso SolidWorks assembly (CAD/cad-measurements.json, 21 Dec 2026).
 # base_link = drive-axle midpoint, x forward (camera end), y left, z up.
-# Masses: datasheet/listing values, PLA 25% infill for printed parts; CAD materials are not used.
+# Materials: MDF main base (700 kg/m3, as in the CAD); PLA at 25% infill for the caster mount, camera mount,
+# motor brackets and encoder brackets. Bought parts use datasheet/listing values. The encoder brackets are not
+# in the CAD: ~5 g each is an estimate, counted with the motor and encoder on that side.
 frames:
   base: base_link
   odom: odom
@@ -79,4 +81,4 @@ envelope:
   height: 0.1118
   rear_extent: 0.0449
   front_extent: 0.2201
-  status: from CAD; front = adjustable camera mount, rear = tyre; total mass ~0.95 kg incl. power bank estimate
+  status: from CAD; front = adjustable camera mount, rear = tyre; total mass ~0.97 kg incl. power bank estimate

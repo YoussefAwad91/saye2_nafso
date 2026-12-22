@@ -4,6 +4,7 @@
 Usage: run_many.py OUTPUT_FOLDER [--tasks 2] [--noise false true harsh] [--seeds 21 22 23 24 25]
                    [--extra-params FILE] [--plots-only]
 Finished runs are kept, so running the same line again carries on where it stopped.
+It refuses a folder whose runs used other settings or other code.
 """
 import argparse
 import csv
@@ -18,6 +19,7 @@ import time
 import numpy as np
 from matplotlib.figure import Figure
 
+from evaluate_simulation import source_hashes
 import run_plots as plots
 from run_control import close_run, other_simulators
 from run_data import ROOT
@@ -31,10 +33,20 @@ QUESTIONS = {   # file name: result key, scale, axis label, reference line
     'forward_error': ('final_forward_error_m', 100, 'Forward position error at the end (cm)', (0, None))}
 
 
+def same_run(summary, extra):
+    """True when a finished run used these settings and this code."""
+    return (summary.get('extra_params_contents') == (extra.read_text() if extra else None)
+            and summary.get('source_hashes') == source_hashes())
+
+
 def run_one(folder, task, noise, seed, extra):
     summary = folder / f'task{task}-{noise}-{seed}-summary.json'
-    if summary.exists() and json.loads(summary.read_text())['reason'] != 'interrupted':
-        return
+    if summary.exists():
+        saved = json.loads(summary.read_text())
+        if saved['reason'] != 'interrupted':
+            if not same_run(saved, extra):
+                sys.exit(f'{folder} holds a run with other settings or other code. Choose a new output folder.')
+            return
     while other_simulators():
         print('Another simulation is open; waiting for it to finish', flush=True)
         time.sleep(15)

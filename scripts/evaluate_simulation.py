@@ -27,6 +27,12 @@ from rosidl_runtime_py.convert import message_to_ordereddict
 REPLY_LIMIT_S=3.  # Longest wait for one program's settings before asking again.
 
 
+def source_hashes():
+    root=Path(__file__).resolve().parents[1]
+    return {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest() for part in ['scripts','src'] for f in (root/part).rglob('*')
+            if f.is_file() and f.suffix in ('.py','.yaml','.sdf','.xacro','.xml') and '__pycache__' not in str(f)}
+
+
 class Capture(Node):
     def __init__(self, stream, output, harsh=False):
         super().__init__('simulation_evaluator')
@@ -191,7 +197,7 @@ def main():
                             simulation_fps=(len(v)-1)/(v[-1]-v[0]) if len(v)>1 and v[-1]>v[0] else None)
                             for k,v in node.camera_stamps.items()}, loaded_model_sha256=node.model_hash, extra_params=str(args.extra_params) if args.extra_params else None,
                         extra_params_contents=args.extra_params.read_text() if args.extra_params else None,
-                        source_hashes={str(f.relative_to(Path(__file__).resolve().parents[1])):hashlib.sha256(f.read_bytes()).hexdigest() for root in ['scripts','src'] for f in (Path(__file__).resolve().parents[1]/root).rglob('*') if f.is_file() and f.suffix in ('.py','.yaml','.sdf','.xacro','.xml') and '__pycache__' not in str(f)},
+                        source_hashes=source_hashes(),
                         estimate_last=node.estimate[-1] if node.estimate else None,events=node.events)
             (args.output/(name+'-summary.json')).write_text(json.dumps(result,indent=2))
             print(json.dumps(result),flush=True)

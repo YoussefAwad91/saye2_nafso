@@ -224,6 +224,26 @@ def test_historical_finish_crossing_cannot_pass_after_rollback(tmp_path):
         assert 'program_ended_early' in run(10.1)
 
 
+def test_a_batch_never_reports_an_old_run_for_new_settings(tmp_path):
+    import json
+    import run_many
+    old, new = tmp_path / 'old.yaml', tmp_path / 'new.yaml'
+    old.write_text('a: 1')
+    new.write_text('a: 2')
+    folder = tmp_path / 'task1_true_21'
+    folder.mkdir()
+    saved = dict(reason='mission_finish', extra_params_contents='a: 1', source_hashes=run_many.source_hashes())
+    summary = folder / 'task1-true-21-summary.json'
+    summary.write_text(json.dumps(saved))
+    run_many.run_one(folder, 1, 'true', 21, old)      # same settings and code: kept
+    for extra in (new, None):
+        with pytest.raises(SystemExit):
+            run_many.run_one(folder, 1, 'true', 21, extra)
+    summary.write_text(json.dumps(dict(saved, source_hashes={})))
+    with pytest.raises(SystemExit):
+        run_many.run_one(folder, 1, 'true', 21, old)
+
+
 def _recording(tmp_path, poses, log=''):
     """Task 1 recording from (time, x, y, speed) rows."""
     import json

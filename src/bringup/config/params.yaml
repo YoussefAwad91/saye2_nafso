@@ -31,7 +31,7 @@ lane_controller_node:
     lane_change_active_topic: lane_change_active  # Lane-change state sent to the mission manager.
     cruise_speed_mps: 0.25                     # Forward speed during lane following and lane changes.
     lane_width_m: 0.40                         # Nominal lane width used by lane geometry.
-    lane_center_offset_factor: -0.2             # Signed lane-width fraction from center: positive left, negative right.
+    lane_center_offset_factor: 0.0              # Signed lane-width fraction from center: positive left, negative right.
     robot_width_m: 0.207                        # Robot body width used to calculate safe lane limits.
     lane_boundary_margin_m: 0.02               # Extra clearance from each lane boundary.
     lane_change_length_m: 2.8                  # Longitudinal distance for the complete S-curve.

@@ -13,6 +13,7 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, Int8
 
 from control.mission_logic import nearest_lane_estimate
+from control.road_frame import RoadFrame
 from control.trajectory import (
     lane_change_settled,
     lane_change_heading_gain,
@@ -53,6 +54,7 @@ class LaneControllerNode(Node):
         self.declare_parameter('min_lane_speed_ratio')
         self.declare_parameter('min_adjacent_confidence')
         self.declare_parameter('control_rate_hz')
+        self.declare_parameter('camera_lookahead_m')
 
         self.cruise_speed = float(self.get_parameter('cruise_speed_mps').value)
         self.lane_width = float(self.get_parameter('lane_width_m').value)
@@ -94,7 +96,9 @@ class LaneControllerNode(Node):
             - self.robot_width / 2.0
             - self.lane_boundary_margin
         )
+        self.lookahead = float(self.get_parameter('camera_lookahead_m').value)
         self._validate_parameters(control_rate)
+        self.road = RoadFrame(self.lane_width, self.lookahead)
         self.control_period = 1.0 / control_rate
 
         self.mission_stop = True
@@ -144,6 +148,7 @@ class LaneControllerNode(Node):
             self.max_angular_acceleration,
             self.min_lane_speed_ratio,
             self.min_adjacent_confidence,
+            self.lookahead,
             control_rate,
         )
         if not all(math.isfinite(value) for value in numeric_parameters):
@@ -198,10 +203,16 @@ class LaneControllerNode(Node):
     def _on_lane_info(self, message):
         self.lane_stamp = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
         self.lane_info = message
+        if message.lane_detected:
+            self.road.add_picture(self.lane_stamp, message.lateral_offset,
+                                  message.heading_error, message.confidence)
         self._try_start_lane_change()
 
     def _on_odometry(self, message):
         self.odometry = message
+        self.road.add_pose(
+            message.header.stamp.sec + message.header.stamp.nanosec * 1e-9,
+            *self._pose())
         self._try_start_lane_change()
 
     def _on_target_lane(self, message):
@@ -219,7 +230,7 @@ class LaneControllerNode(Node):
     def _try_start_lane_change(self):
         if (self.requested_lane is None or self.requested_lane == self.applied_lane
                 or self.lane_change is not None or self.lane_info is None
-                or self.odometry is None):
+                or self.odometry is None or self.road.angle is None):
             return
 
         if self.requested_lane == 1:
@@ -243,25 +254,24 @@ class LaneControllerNode(Node):
         if (self.lane_stamp is None or not 0 <= now - self.lane_stamp <= .5
                 or not 0 <= now - (stamp.sec + stamp.nanosec * 1e-9) <= .3):
             return
-        pose = self.odometry.pose.pose
-        yaw = self._yaw_from_quaternion(pose.orientation)
-        if not all(math.isfinite(v) for v in (pose.position.x, pose.position.y, yaw,
-                pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w)):
+        x, y, yaw = self._pose()
+        if not all(math.isfinite(v) for v in (x, y, yaw)):
             return
-        lane_center_offset = self.lane_center_offset
+        # A straight path beside the road, even when the car is a little crooked now.
+        direction = 1 if self.requested_lane == 1 else -1
         max_shift = self.lane_width + self.max_center_offset
         lateral_shift = max(
             -max_shift,
-            min(max_shift, float(lane_offset) + lane_center_offset),
+            min(max_shift, self.road.errors(x, y, yaw)[0]
+                + direction * self.lane_width + self.lane_center_offset),
         )
         # One millimetre rejects a degenerate path, not an obstacle-clearance rule.
         if abs(lateral_shift) < .001 or lateral_shift * lane_offset <= 0.0:
             return
+        self.road.change_lane(direction)
         self.lane_change = {
-            'start_time': self.get_clock().now().nanoseconds * 1e-9,
-            'start_x': pose.position.x,
-            'start_y': pose.position.y,
-            'start_yaw': yaw,
+            'start_x': x,
+            'start_y': y,
             'lateral_shift': lateral_shift,
             # The destination can be closer after drift; do not wait for more drift.
             'clearance_shift': min(self.obstacle_clearance_shift, abs(lateral_shift)),
@@ -290,7 +300,7 @@ class LaneControllerNode(Node):
                 self.publisher.publish(command)
                 return
             if angular_speed is not None:
-                command.linear.x = self._speed_feedback(self.cruise_speed)
+                command.linear.x = self._speed_feedback(self.change_speed)
                 command.angular.z = self._limit_angular_speed(angular_speed)
                 self.publisher.publish(command)
                 return
@@ -310,6 +320,10 @@ class LaneControllerNode(Node):
             return
 
         lane_offset, heading_error = lane_estimate
+        if self.road.angle is not None and now - self.road.seen <= 1.:
+            # The same reading, carried forward from when the picture was taken.
+            error, heading_error = self.road.errors(*self._pose())
+            lane_offset = error + self.lookahead * math.sin(heading_error)
         lane_offset = lane_centering_error(
             lane_offset,
             self.lane_width,
@@ -340,14 +354,13 @@ class LaneControllerNode(Node):
         return max(0., min(self.cruise_speed * 1.2, reference + .4 * (reference - measured)))
 
     def _track_lane_change(self):
-        pose = self.odometry.pose.pose
+        x, y, yaw = self._pose()
         change = self.lane_change
-        start_yaw = change['start_yaw']
-        dx = pose.position.x - change['start_x']
-        dy = pose.position.y - change['start_y']
-        progress = (dx * math.cos(start_yaw) + dy * math.sin(start_yaw))
-
-        lateral_position = -dx * math.sin(start_yaw) + dy * math.cos(start_yaw)
+        progress = self.road.along(x - change['start_x'], y - change['start_y'])
+        # Distances are to the new lane's centre, which the camera keeps correcting.
+        to_centre, to_road = self.road.errors(x, y, yaw)
+        to_centre += self.lane_center_offset
+        self.change_speed = self.cruise_speed
         desired_lateral, desired_heading = obstacle_avoidance_reference(
             progress,
             change['lateral_shift'],
@@ -356,19 +369,23 @@ class LaneControllerNode(Node):
             self.obstacle_pass_distance,
             self.lane_change_length,
         )
-        lateral_error = desired_lateral - lateral_position
-        current_yaw = self._yaw_from_quaternion(pose.orientation)
-        desired_yaw = start_yaw + desired_heading
-        heading_error = self._wrap_angle(desired_yaw - current_yaw)
+        lateral_error = to_centre - (change['lateral_shift'] - desired_lateral)
+        heading_error = self._wrap_angle(to_road + desired_heading)
         settled = (lane_change_settled(progress, self.lane_change_length)
                    and abs(lateral_error) <= .025 and abs(heading_error) <= .06)
         self.settled_samples = self.settled_samples + 1 if settled else 0
-        elapsed = self.get_clock().now().nanoseconds * 1e-9 - change['start_time']
-        if progress > self.lane_change_length + .8 or elapsed > 25.:
+        late = progress - self.lane_change_length
+        if late > .2:
+            # Not straight yet: go slower and keep straightening while the lane is known.
+            self.change_speed = self.cruise_speed * .6
+        now = self.get_clock().now().nanoseconds * 1e-9
+        inside = abs(to_centre) <= self.max_center_offset and abs(to_road) <= .15
+        lane_known = now - self.road.seen <= 1.
+        if late > .8 and not (inside and lane_known):
             self.failed = True
             self.get_logger().error('Lane change failed to settle; latched stop')
             return None
-        if self.settled_samples >= 5:
+        if self.settled_samples >= 5 or late > .8:
             self.lane_change = None
             # NOTE: last_angular_speed is intentionally NOT reset here.
             self.get_logger().info(
@@ -388,12 +405,12 @@ class LaneControllerNode(Node):
         )
         reference_curvature = self._reference_curvature(
             progress, change['lateral_shift'], change['clearance_shift'])
-        angular_speed = self.cruise_speed * (
+        angular_speed = self.change_speed * (
             reference_curvature
             + heading_gain * heading_error
             + math.atan2(
                 self.lateral_gain * lateral_error,
-                self.cruise_speed,
+                self.change_speed,
             )
         )
         return angular_speed
@@ -426,6 +443,10 @@ class LaneControllerNode(Node):
             self.control_period,
         )
         return self.last_angular_speed
+
+    def _pose(self):
+        pose = self.odometry.pose.pose
+        return pose.position.x, pose.position.y, self._yaw_from_quaternion(pose.orientation)
 
     @staticmethod
     def _yaw_from_quaternion(orientation):

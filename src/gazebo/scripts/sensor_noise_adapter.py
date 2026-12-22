@@ -3,9 +3,11 @@
 import copy
 import math
 import random
+import signal
 from harsh_model import traction
 
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu, JointState
@@ -104,12 +106,14 @@ class SensorNoiseAdapter(Node):
 
 
 def main():
-    rclpy.init()
+    # Ctrl+C only sets a flag, so the message being handled is finished before closing.
+    closing = []
+    signal.signal(signal.SIGINT, lambda *_: closing.append(True))
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = SensorNoiseAdapter()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+        while rclpy.ok() and not closing:
+            rclpy.spin_once(node, timeout_sec=0.1)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

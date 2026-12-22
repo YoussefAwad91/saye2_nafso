@@ -9,9 +9,11 @@ Out-of-range follows REP-117: range = +inf when nothing is detected.
 
 import math
 import random
+import signal
 from harsh_model import scenario
 
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan, Range
@@ -55,12 +57,14 @@ class ScanToRange(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
+    # Ctrl+C only sets a flag, so the message being handled is finished before closing.
+    closing = []
+    signal.signal(signal.SIGINT, lambda *_: closing.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     node = ScanToRange()
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+        while rclpy.ok() and not closing:
+            rclpy.spin_once(node, timeout_sec=0.1)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

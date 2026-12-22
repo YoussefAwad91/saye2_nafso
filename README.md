@@ -1,57 +1,121 @@
 # Autonomous lane robot — ROS 2 simulation
 
-Two rear driven wheels and a front caster follow camera-detected tape. Task 1 is a 10 m single lane; Task 2 starts right and changes left/right when the forward range sensor detects each obstacle. This local upgrade is awaiting independent final runtime review and Ahmed acceptance; no hardware validation is implied.
+A small car with two driven rear wheels and a front caster follows black tape using a camera.
+
+- **Task 1:** follow a single 10 m lane.
+- **Task 2:** start in the right lane of a 10 m two-lane track and change lanes around two boxes.
+
+Everything here is tested in simulation only. The real car has not been tested with these settings.
 
 ## Start
 
-Use Ubuntu 24.04 / WSL Ubuntu-24.04, ROS 2 Jazzy and Gazebo Harmonic. From the repository:
+Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. From the repository:
 
 ```bash
-bash start.sh                         # task menu
-bash start.sh task:=1                  # Gazebo + camera + RViz
+bash start.sh
+```
+
+This builds the workspace and opens the simulation window.
+
+1. Pick the task and how hard the run should be: **Clean**, **Normal** or **Harsh**.
+2. Change any setting you like. Each one says what a higher or lower value does, and refuses values that make no sense.
+3. Press Start, then read the result and the plots when the run ends.
+
+The window never edits a source file. Each run gets its own folder in `results/` with the settings it used, and after the run the window checks that the car's programs really received them.
+
+The simulator can also be started without the window:
+
+```bash
+bash start.sh task:=1                              # Gazebo + camera view + RViz
 bash start.sh task:=2 camera:=false rviz:=false
 bash start.sh task:=2 headless:=true noisy:=true seed:=21
 ```
 
-GUI mode opens the existing camera stream in rqt_image_view and the existing RViz configuration by default. Use `camera:=false` or `rviz:=false` independently. `headless:=true` suppresses Gazebo GUI and both viewers, even if viewer switches are true. The camera perception algorithm and image bridge are unchanged.
+`noisy` is `false` (Clean), `true` (Normal) or `harsh`. `extra_params:=/full/path/file.yaml` adds a ROS parameter file on top of `src/gazebo/config/sim_params.yaml`. `headless:=true` opens no viewers. Ctrl+C stops everything.
 
-The script sources ROS, checks installed dependencies, incrementally builds a Linux workspace and starts the existing `gazebo/sim.launch.py`. Ctrl+C stops ROS launch and its children. `AUTONOMOUS_WS` selects a build directory; its `src` must point to this repository's src. No dependencies are silently installed. Initial setup after installing ROS/Gazebo:
+First-time setup, after installing ROS and Gazebo:
 
 ```bash
-sudo apt install python3-colcon-common-extensions python3-rosdep ros-jazzy-ros-gz ros-jazzy-xacro ros-jazzy-cv-bridge ros-jazzy-rqt-image-view ros-jazzy-rviz2
-# Run rosdep init once if not already initialized, then:
+sudo apt install python3-colcon-common-extensions python3-rosdep python3-pyqt5 python3-matplotlib ros-jazzy-ros-gz ros-jazzy-xacro ros-jazzy-cv-bridge ros-jazzy-rqt-image-view ros-jazzy-rviz2
+# Run "sudo rosdep init" once if it was never done, then:
 rosdep update
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-For an already sourced workspace, `ros2 launch gazebo sim.launch.py task:=2 headless:=true noisy:=false` remains available. No alternate simulator launcher is needed.
+`start.sh` never installs anything by itself. `AUTONOMOUS_WS` selects another build folder; its `src` must point to this repository's `src`.
 
-## What the blocks do
+## How it works
 
-Gazebo wheel/IMU signals → seeded measurement adapter → localization → estimated odometry → controller and mission. Camera images → unchanged lane algorithm → lateral/heading corrections. Narrow multi-ray range → obstacle detection → target lane → smooth avoidance path → wheel commands. `evaluation/ground_truth` is reserved for evaluation; neither navigation consumer subscribes to it or truth TF. The separate actual/estimated TF models support visualization.
+1. **Sensing.** Gazebo gives wheel angles, gyro, camera images and a distance reading. A noise step adds the errors chosen for the run.
+2. **Position.** The localization filter combines wheels and gyro into an estimated position and heading.
+3. **Lane.** The camera finds the tape and measures how far the car is from the lane centre, in metres, and its angle to the lane.
+4. **Decision.** The mission manager picks the lane. A box seen by the distance sensor asks for the other lane.
+5. **Driving.** The lane controller follows the lane centre, or a smooth path around the box, and sends wheel speeds.
 
-`joint_states` is sampled at 50 Hz. The estimator navigation state is x, y, yaw and yaw rate, with a fifth internal held-speed nuisance variable to carry speed uncertainty between encoder events. Midpoint differential-drive prediction uses v=r(wR+wL)/2 and wheel yaw rate r(wR-wL)/track. Wheel differential rate and gyro z each correct yaw rate; Joseph covariance updates and prediction cross terms propagate uncertainty into position/heading. At startup the robot stays stopped for 50 gyro samples to estimate stationary rate bias. MPU6050-style gyro does not supply absolute yaw. Starting placement is the declared spawn (.15,0,0) or (.15,-.20,0), never initialized from truth.
+The true position (`evaluation/ground_truth`) is only used to judge a run. No program that drives the car reads it.
 
-A 30 ms timestamp reorder window handles asynchronous measurements. Duplicate/out-of-order samples are rejected per stream, equal timestamps from different sensors are accepted, and late measurements beyond the window can be discarded. Timer callbacks drain queued events once and publish; they do not repeatedly fuse cached measurements. Stale wheel/gyro data withholds odometry. A >.5 s unobserved gap latches localization invalid until actual clock reset/restart; it never teleports the robot back to spawn.
+**Position filter.** The state is x, y, yaw and yaw rate, plus a held speed. Prediction uses v = r(wR + wL)/2 and yaw rate = r(wR - wL)/track; the wheel difference and the gyro both correct the yaw rate. The car stands still for 50 gyro samples at the start to measure the gyro's offset. A 30 ms window puts late measurements back in order. If wheel or gyro data goes missing the position is withheld, and a gap above 0.5 s marks it invalid until a restart.
 
-Speed uses estimated wheel speed for a bounded proportional trim around a .25 m/s reference. Ideal Gazebo joint-velocity actuators represent an inner wheel-speed loop, not identified motor electrical dynamics. Steering follows camera errors and estimated relative pose during maneuvers. A lane change completes after minimum path distance plus lateral error <=.025 m and heading error <=.06 rad for five control samples. Failure, unavailable/stale sensors or blocked/no-adjacent-lane conditions stop motion. Finish latches zero after estimated rear tire crosses x=10 m (axle x>=10.0435 m), with two settled switches required for Task 2. Tape visuals extend to 11 m to preserve camera visibility through finish; the finish remains 10 m.
+**Lane change.** It ends after the planned distance, once the car is within 0.025 m and 0.06 rad of the new lane for five control steps. Missing or old sensor data, or no free lane, stops the car.
 
-## Geometry and uncertainty
+**Finish.** The line is at x = 10 m. The car stops when its estimated axle reaches x = 10.55 m, so a small error in the estimated distance cannot leave its tail before the line. Task 2 also needs both lane changes finished.
 
-`src/description/config/robot_params.yaml` owns model geometry; controller/estimator wheel geometry is mirrored in `src/gazebo/config/sim_params.yaml`. CAD screenshot dimensions are .23842 m chassis/wheel length × .20680 m outer width, height reference .11457 m. Image-scaled estimates: wheel radius .0435 m, tire width .030 m, track .177 m, front caster .172 m ahead of axle, chassis front .196 m. A tentative 69 mm narrow solid bracket is included conservatively; optical field of view has no collision body. Masses, COM and sensor mounts remain estimates. Verify CAD and hardware before deployment.
+**Tape.** The tapes are 12 m long, from x = 0 to x = 12 m, so the camera still sees the lane while the car passes the line and stops. The real track needs tape past the finish line for the same reason.
 
-`noisy:=false` uses ideal measurements. `noisy:=true` quantizes cumulative wheel angles at conditional effective 453.2 CPR, applies left/right calibration scales 1.005/.995, gyro white noise sigma .001 rad/s and per-run bias sigma .003 rad/s. Range is an approximate VL53L0X-like cone: 25 degrees, .05–1.2 m, 20 Hz, sigma=max(.01 m,.04×range), 1 mm quantization and 3% invalids. Invalid NaN is distinct from clear +inf. The avoidance path uses .75 m approach, 1.5 m pass and 2.1 m total, rather than assuming the old longer-range sensor.
+## Car model
 
-These are reproducible simulation scenarios, not hardware calibration. Quantization and fixed calibration/bias violate the nominal independent Gaussian assumptions; covariance is approximate and global position/yaw drift is unbounded without an absolute reference. Stationary calibration reduces constant initial gyro bias; residual noise and drift remain. No claim of statistical consistency or universal fusion improvement is made. CPR depends on unverified encoder mounting/edge convention. Camera optics are provisional; its perception algorithm is retained. Source details and assumptions: sibling `Simulation upgrade 21 Dec/robot-reference.md`, `uncertainty-recommendation.md`, and `implementation-contract.md`.
+`src/description/config/robot_params.yaml` holds the dimensions, from the CAD assembly and, for the wheels, from the real car. The controller and the filter use the same wheel values in `src/gazebo/config/sim_params.yaml`.
 
-## Reproduce checks
+| Item | Value |
+|---|---|
+| Length × width × height | 0.2626 × 0.2131 × 0.1118 m |
+| Front / rear of the car from the axle | 0.2201 m / 0.0425 m |
+| Wheel radius | 0.0425 m (measured on the car) |
+| Distance between wheels | 0.183 m (measured on the car) |
+| Total mass | 0.968 kg |
+| Camera tilt | 0.480 rad (27.5°) down |
 
-After sourcing the built overlay:
+The lane detector uses the camera's tilt and field of view to turn pixels into metres, so update it if the camera mount changes. The base is MDF and the other plates are PLA. Masses come from datasheets and shop listings, the encoder brackets are an estimate, and the power bank position is a guess. The real car's settings are in `src/bringup/config/params.yaml`; compare its wheel values with the real wheels before driving.
+
+## Corridor floor
+
+`floor:=corridor` swaps the plain floor for one that looks like the real corridor: polished brown tiles, ceiling lamps and their reflections. The plain floor is the default.
 
 ```bash
-python3 -m pytest -q src/kinematics/test/test_diff_drive.py src/localization/test/test_imu_utils.py src/localization/test/test_planar_filter.py src/localization/test/test_event_timeline.py src/control/test/test_lane_change_logic.py src/perception/test/test_perception_algorithms.py
-python3 scripts/evaluate_simulation.py --task 2 --noisy true --seed 21 --output /tmp/autonomous-results
-python3 scripts/summarize_run.py /tmp/autonomous-results/task2-true-21-samples.jsonl
+bash start.sh task:=2 floor:=corridor
 ```
 
-The evaluator logs truth, estimates, noisy sensors, camera-derived lane information, commands and mission events; runs are bounded and process groups shut down afterward. Offline metrics compare fused and wheel-only estimates on identical samples, full rotated conservative envelope/tape clearance and obstacle separating-axis gaps. Tire tape-entry counts use the conservative full projected wheel, not a measured contact patch or official scoring. Negative envelope gaps require investigation; positive gaps prove conservative separation at sampled times. Exact local results, attempted failures and remaining checks live beside the project in `Simulation upgrade 21 Dec/implementation-results.md`.
+The colours follow a photo. The width, lamp spacing and lamp strength are estimates, listed at the top of `src/gazebo/worlds/corridor/make_corridor.py`.
+
+**The car does not drive on this floor yet.** The lane detector counts grey 70 and below as tape (`black_threshold` in `sim_params.yaml`), and this floor is about that dark, so it mistakes floor for tape. With the limit at 35 it drove Task 2 once at the Normal level. The right limit for the real car depends on its own camera, so set it from a picture taken by that camera in the corridor.
+
+## Difficulty levels
+
+| Level | What it adds |
+|---|---|
+| Clean | Nothing: perfect sensors and motors |
+| Normal | Wheel sensors with 453.2 counts per turn, 0.5% wheel size error, gyro noise 0.001 rad/s and offset 0.003 rad/s, distance error of 4% (at least 1 cm), 3% missing distance readings |
+| Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m) and 15% missing readings |
+
+The same seed repeats the same errors. These levels are chosen scenarios, not measurements of the real car. The filter only knows the wheels and the gyro, so its position slowly drifts, and wheel slip makes it think the car went further than it did.
+
+## Check a run
+
+```bash
+source ~/ros2_ws/install/setup.bash      # the workspace start.sh built
+python3 scripts/evaluate_simulation.py --task 2 --noisy harsh --seed 21 --output results/check
+python3 scripts/summarize_run.py results/check/task2-harsh-21-samples.jsonl
+python3 scripts/run_many.py results/many --tasks 2 --noise true harsh --seeds 21 22 23
+python3 scripts/turn_distance.py          # a calculation: how close a box may be, by speed
+```
+
+`scripts/score_tuning.py` holds the pass rules. A run passes only if the whole car is past the line and stays stopped, never touches a box or crosses an outer tape, finishes both lane changes, uses exactly the settings it was given, and every program runs and closes without an error. `scripts/tune_simulation.py` searches the lane-change settings, one simulation at a time.
+
+## Tests
+
+```bash
+(cd scripts && python3 -m pytest -q)
+for p in control hardware kinematics localization perception; do (cd src/$p && python3 -m pytest -q test); done
+```
+
+The style checks in five packages' tests still report formatting; the other tests pass.

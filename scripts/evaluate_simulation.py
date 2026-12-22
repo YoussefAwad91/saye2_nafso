@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Bounded headless run and source-stamped evidence; never publishes robot feedback."""
+"""Bounded headless run and source-stamped evidence; never publishes robot feedback.
+
+The simulator opens with time stopped, so the car stands still. It starts by itself when every
+program has answered. With --hold it waits for words on standard input instead: start, stop, end.
+Stop only stops time. A run stopped on the way is recorded, but it never counts as a pass.
+"""
 import argparse
 import json
 import math
 import os
 from pathlib import Path
+import select
 import signal
 import subprocess
+import sys
 import time
 
 import rclpy
@@ -66,6 +73,100 @@ def settings_problems(expected,reported):
             if not (math.isclose(got,value,rel_tol=1e-9,abs_tol=1e-12) if number else got==value):
                 problems.append(f'{name} {key}: expected {value}, reported {got}')
     return problems
+
+
+class Clock:
+    """Starts and stops simulated time. The car, the sensors and the programs' clocks stop together."""
+
+    def __init__(self,log):
+        self.log=log; self.process=None; self.waiting=[]; self.failed=False
+
+    def ask(self,request):
+        self.waiting.append([request,3])
+
+    def busy(self):
+        """Send the next request; repeat one Gazebo did not confirm. True while any is open."""
+        if self.process is not None:
+            if self.process.poll() is None:
+                return True
+            fine='data: true' in self.process.stdout.read()
+            self.process=None
+            self.waiting[0][1]-=1
+            if fine:
+                self.waiting.pop(0)
+            elif self.waiting[0][1]==0:
+                self.failed=True; self.waiting.pop(0)
+        if self.waiting:
+            self.process=subprocess.Popen(['gz','service','-s','/world/lane_world/control','--reqtype','gz.msgs.WorldControl',
+                '--reptype','gz.msgs.Boolean','--timeout','3000','--req',self.waiting[0][0]],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=self.log,text=True)
+        return self.process is not None
+
+
+class Run:
+    """opening -> ready -> driving <-> stopped. Nothing here can reach the driving programs."""
+    STILL_MS=200          # simulated time shown before the start: gives the first picture, too short for the car to move
+    OPENING_LIMIT_S=90.
+    DRIVING_LIMIT_S=240.
+    GAP_S=3.              # no new pose for this long while driving: time was stopped somewhere else
+    SETTLE_S=2.           # poses may still arrive this long after time stops
+
+    def __init__(self,node,clock,hold,now):
+        self.node,self.clock,self.hold=node,clock,hold
+        self.stops=0; self.driven=0.; self.last=self.begun=self.seen_at=now; self.looked=self.opened=None; self.seen=0
+        self.change('opening',now)
+
+    def change(self,state,now):
+        self.state,self.since=state,now
+        self.node.stream.write(json.dumps(dict(topic='evaluation/state',message=dict(state=state,stops=self.stops)))+'\n')
+        self.node.stream.flush()
+
+    def step(self,now,words=()):
+        """Advance; return a reason to end the run, or None."""
+        busy=self.clock.busy()
+        passed,self.last=now-self.last,now
+        moved=len(self.node.truth)>self.seen
+        if moved:
+            self.seen=len(self.node.truth)
+            if self.state=='driving' and now-self.seen_at>self.GAP_S:
+                self.stops+=1; self.change('driving',now)
+            self.seen_at=now
+        if self.clock.failed:
+            return 'gazebo_did_not_answer'
+        if 'end' in words:
+            return 'interrupted'
+        if self.state=='opening':
+            if now-self.begun>self.OPENING_LIMIT_S:
+                return 'programs_not_ready'
+            if busy or not set(self.node.param_clients)<=set(self.node.resolved):
+                return None
+            if self.node.truth:
+                self.opened=now-self.begun; self.change('ready',now)
+                if not self.hold:
+                    self.start(now)
+            elif self.looked is None or now-self.looked>3.:
+                self.looked=now
+                self.clock.ask(f'multi_step: {self.STILL_MS}, pause: true')
+        elif self.state=='driving':
+            self.driven+=passed
+            if 'stop' in words:
+                self.clock.ask('pause: true'); self.stops+=1; self.change('stopped',now)
+            elif self.driven>self.DRIVING_LIMIT_S:
+                return 'wall_timeout'
+        elif 'start' in words:
+            self.start(now)
+        elif moved and now-self.since>self.SETTLE_S:   # the play button in Gazebo
+            self.seen_at=now; self.change('driving',now)
+        return None
+
+    def start(self,now):
+        self.clock.ask('pause: false'); self.seen_at=now; self.change('driving',now)
+
+
+def typed_words():
+    """Words waiting on standard input. A closed input means the window is gone, so the run ends."""
+    if not select.select([sys.stdin],[],[],0)[0]:
+        return []
+    return sys.stdin.readline().split() or ['end']
 
 
 class Capture(Node):
@@ -178,6 +279,7 @@ def main():
     parser.add_argument('--fail-fast',action='store_true')
     parser.add_argument('--viewers',action='store_true',help='open Gazebo, the camera view and RViz')
     parser.add_argument('--floor',choices=['plain','corridor'],default='plain',help='plain grey floor, or the real corridor')
+    parser.add_argument('--hold',action='store_true',help='open with the car standing still and wait for start, stop or end on standard input')
     parser.add_argument('--sim-timeout',type=float,default=120.)
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
@@ -187,15 +289,17 @@ def main():
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     with (args.output/(name+'-samples.jsonl')).open('w') as samples, (args.output/(name+'-launch.log')).open('w') as log:
         node=Capture(samples,args.output,args.noisy=='harsh')
-        command=['ros2','launch','gazebo','sim.launch.py',f'task:={args.task}',f'headless:={str(not args.viewers).lower()}',f'noisy:={args.noisy}',f'seed:={args.seed}',f'floor:={args.floor}']
+        command=['ros2','launch','gazebo','sim.launch.py',f'task:={args.task}',f'headless:={str(not args.viewers).lower()}',f'noisy:={args.noisy}',f'seed:={args.seed}',f'floor:={args.floor}','paused:=true']
         if args.extra_params:
             command += [f'extra_params:={args.extra_params.resolve()}']
             (args.output/'effective-extra-params.yaml').write_text(args.extra_params.read_text())
-        process=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
-        reason='wall_timeout'
+        process=subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+        run=Run(node,Clock(log),args.hold,time.monotonic())
         try:
-            while time.monotonic()-node.start < 240:
+            while True:
                 rclpy.spin_once(node,timeout_sec=.05)
+                reason=run.step(time.monotonic(),typed_words() if args.hold else ())
+                if reason: break
                 if process.poll() is not None:
                     reason='launch_exit'; break
                 if node.finished:
@@ -219,7 +323,7 @@ def main():
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid,signal.SIGKILL); process.wait()
             (args.output/"actual-resolved-params.json").write_text(json.dumps(node.resolved,indent=2))
-            result=dict(command=command,reason=reason,wall_s=time.monotonic()-node.start,
+            result=dict(command=command,reason=reason,stops=run.stops,opening_s=run.opened,wall_s=time.monotonic()-node.start,
                         truth_first=node.truth[0] if node.truth else None,
                         truth_last=node.truth[-1] if node.truth else None,
                         parameter_requests=node.param_log,

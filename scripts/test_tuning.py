@@ -72,7 +72,7 @@ def test_optional_params_last_and_noise_routing(tmp_path):
             c = LaunchContext()
             c.launch_configurations.update(task='2', headless='true', camera='true', rviz='true',
                                            noisy=noise, seed='21', extra_params=override,
-                                           floor='plain')
+                                           floor='plain', paused='false')
             with patch.object(m, 'Node', side_effect=lambda **kw: kw):
                 actions = m.launch_setup(c)
             nodes = [a for a in actions if isinstance(a, dict)]
@@ -95,7 +95,7 @@ def test_harsh_wheel_errors_reach_the_wheels():
     for noise, topic in [('true', 'wheel_commands'), ('harsh', 'simulation/delayed_wheel_commands')]:
         c = LaunchContext()
         c.launch_configurations.update(task='2', headless='true', camera='true', rviz='true',
-                                       noisy=noise, seed='21', extra_params='', floor='plain')
+                                       noisy=noise, seed='21', extra_params='', floor='plain', paused='false')
         commands = [[perform_substitutions(c, word) for word in a.cmd]
                     for a in m.launch_setup(c) if type(a) is ExecuteProcess]
         command = next(w for w in commands if w[1].endswith('wheel_command_bridge.py'))

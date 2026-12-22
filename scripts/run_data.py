@@ -51,6 +51,7 @@ class RunData:
         self.changing = []     # t active, on change
         self.stop = []         # t stopped, on change
         self.finished = False
+        self.state = None      # opening, ready, driving or stopped, as the recorder reports it
         self._offset = 0
         self._tail = b''
 
@@ -81,6 +82,8 @@ class RunData:
             events = {'target_lane': self.target, 'lane_change_active': self.changing, 'mission_stop': self.stop}[topic]
             if not events or events[-1][1] != m['data']:
                 events.append((self.now, m['data']))
+        elif topic == 'evaluation/state':
+            self.state = m['state']
         elif topic == 'mission_finished':
             self.finished = self.finished or m['data']
 

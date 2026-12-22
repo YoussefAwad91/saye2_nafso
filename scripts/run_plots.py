@@ -41,6 +41,7 @@ REASONS = {
     'effective_actuator_not_zero': 'the wheels were still being driven at the end',
     'physical_stop_not_settled': 'the car was still moving at the end',
     'runtime_or_control_failure': 'a program reported an error',
+    'stopped_by_hand': 'the car was stopped by hand on the way',
     'settings_not_confirmed': 'a program did not confirm the settings it was given',
     'start_not_recorded': 'the recording began after the car had moved',
     'outer_tape_too_close_to_tell': 'the car came too close to the outer tape to be sure it did not cross',
@@ -262,6 +263,8 @@ def headline(result):
         return 'Passed'
     short = -result.get('rear_past_line_m', 0)
     reasons = list(result['reasons'])
+    if reasons == [REASONS['stopped_by_hand']]:
+        return 'Finished, but not counted as a pass: you stopped the car on the way'
     if REASONS['incomplete_run'] in reasons and short > 0:   # the other end-of-run rules say nothing new here
         hit = [r for r in reasons if r in (REASONS['outer_tape_overlap'], REASONS['box_overlap'])]
         return ', '.join([f'Stopped early, {10 - short:.1f} m along the road'] + hit)

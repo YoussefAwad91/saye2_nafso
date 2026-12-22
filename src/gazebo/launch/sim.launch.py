@@ -73,7 +73,8 @@ def launch_setup(context, *args, **kwargs):
 
     # Track Gazebo itself: a shell wrapper can exit while its children survive SIGINT.
     gazebo = ExecuteProcess(
-        cmd=[FindExecutable(name='gz'), 'sim', '-r']
+        cmd=[FindExecutable(name='gz'), 'sim']
+            + ([] if LaunchConfiguration('paused').perform(context) == 'true' else ['-r'])
             + (['-s', '--headless-rendering'] if headless else [])
             + [world, '--force-version', '8'],
         additional_env={'GZ_SIM_SYSTEM_PLUGIN_PATH': os.pathsep.join([
@@ -171,6 +172,8 @@ def generate_launch_description():
         DeclareLaunchArgument('noisy', default_value='true', choices=['true', 'false', 'harsh']),
         DeclareLaunchArgument('extra_params', default_value='', description='Optional ROS YAML layered after defaults'),
         DeclareLaunchArgument('seed', default_value='21'),
+        DeclareLaunchArgument('paused', default_value='false', choices=['true', 'false'],
+                              description='Open with time stopped; press play in Gazebo to start'),
         DeclareLaunchArgument('headless', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('camera', default_value='true', choices=['true', 'false'],
                               description='Open the robot camera viewer (GUI only)'),

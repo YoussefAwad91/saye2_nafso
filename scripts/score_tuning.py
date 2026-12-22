@@ -110,6 +110,8 @@ def score(samples, summary, task=2):
     if not tail or tail[-1][0] - tail[0][0] < 0.4 or any((abs(v) > 0.02 or abs(w) > 0.05 for _, v,
                                                           w in tail)):
         reasons.append('physical_stop_not_settled')
+    if summary.get('stops'):
+        reasons.append('stopped_by_hand')
     if summary['reason'] != 'mission_finish':
         reasons.append('incomplete_run')
     if finish is None or not truth or geometry(truth[-1])[2] < 10:

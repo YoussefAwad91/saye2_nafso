@@ -69,6 +69,68 @@ def test_every_program_must_confirm_every_setting(tmp_path):
         '/lane_controller_node cruise_speed_mps: expected 0.3, reported 0.25']
 
 
+class Time:
+    """Stands in for Gazebo's clock service."""
+
+    def __init__(self):
+        self.asked, self.failed = [], False
+
+    def ask(self, request):
+        self.asked.append(request)
+
+    def busy(self):
+        return False
+
+
+def opened(hold):
+    node = SimpleNamespace(truth=[], resolved={}, param_clients={NAME: None}, stream=SimpleNamespace(write=lambda _: None, flush=lambda: None))
+    run = recorder.Run(node, Time(), hold, 0.)
+    assert run.step(1.) is None and run.clock.asked == []      # a program has not answered yet
+    node.resolved[NAME] = {}
+    run.step(2.)
+    assert run.clock.asked == ['multi_step: 200, pause: true'] and run.state == 'opening'
+    node.truth.append(0)
+    run.step(3.)
+    return node, run
+
+
+def test_the_car_stands_still_until_start_and_can_stop_and_continue():
+    node, run = opened(hold=True)
+    for t in (4., 50., 5000.):       # waiting is never a timeout
+        assert run.step(t) is None and run.state == 'ready'
+    run.step(5001., ['start'])
+    assert run.state == 'driving' and run.clock.asked[-1] == 'pause: false' and run.stops == 0
+    run.step(5002., ['stop'])
+    assert run.state == 'stopped' and run.clock.asked[-1] == 'pause: true' and run.stops == 1
+    assert run.step(9000.) is None
+    run.step(9001., ['start'])
+    assert run.state == 'driving' and run.driven < 5
+    assert run.step(9002., ['end']) == 'interrupted'
+
+
+def test_a_batch_run_starts_by_itself():
+    assert opened(hold=False)[1].state == 'driving'
+
+
+def test_play_and_pause_pressed_in_gazebo_are_noticed():
+    node, run = opened(hold=True)
+    node.truth.append(0)
+    run.step(4.)                     # a late pose from before the start
+    assert run.state == 'ready'
+    node.truth.append(0)
+    run.step(10.)
+    assert run.state == 'driving' and run.stops == 0
+    run.step(15.)
+    node.truth.append(0)
+    run.step(16.)
+    assert run.stops == 1
+
+
+def test_a_silent_program_ends_the_opening():
+    node = SimpleNamespace(truth=[], resolved={}, param_clients={NAME: None}, stream=SimpleNamespace(write=lambda _: None, flush=lambda: None))
+    assert recorder.Run(node, Time(), True, 0.).step(91.) == 'programs_not_ready'
+
+
 def states(node):
     return [state for _, state in node.param_log[NAME]]
 

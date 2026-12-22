@@ -68,7 +68,8 @@ def test_optional_params_last_and_noise_routing(tmp_path):
         for override in ['', str(extra)]:
             c = LaunchContext()
             c.launch_configurations.update(task='2', headless='true', camera='true', rviz='true',
-                                           noisy=noise, seed='21', extra_params=override)
+                                           noisy=noise, seed='21', extra_params=override,
+                                           floor='plain')
             with patch.object(m, 'Node', side_effect=lambda **kw: kw):
                 actions = m.launch_setup(c)
             nodes = [a for a in actions if isinstance(a, dict)]
@@ -76,6 +77,27 @@ def test_optional_params_last_and_noise_routing(tmp_path):
                         and 'parameters' in n))
             bridge = next((n for n in nodes if n['package'] == 'ros_gz_bridge'))
             assert bool(bridge['remappings']) == (noise == 'harsh')
+
+
+def test_corridor_only_swaps_the_floor_and_the_light():
+    import importlib.util
+    import xml.etree.ElementTree as ET
+    spec = importlib.util.spec_from_file_location('sim_launch',
+                                                  ROOT / 'src/gazebo/launch/sim.launch.py')
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    plain = ROOT / 'src/gazebo/worlds/task2_two_lane.sdf'
+    copy = Path(m.corridor_world(str(plain)))
+    before, after = (ET.parse(f).getroot().find('world') for f in (plain, copy))
+    copy.unlink()
+
+    def sizes(world):
+        return {e.get('name'): [(g.findtext('pose'), g.findtext('.//size')) for g in e.iter('visual')]
+                + [e.findtext('pose')] for e in world.findall('model') if e.get('name') != 'floor'}
+    assert sizes(before) == sizes(after) and len(sizes(after)) == 3
+    assert [e.get('name') for e in after.findall('model')].count('floor') == 1
+    assert len(after.findall('scene')) == 1
+    assert {e.get('type') for e in after.findall('light')} == {'point'}
 
 
 def test_short_adjacent_request_starts_without_waiting_for_more_drift():

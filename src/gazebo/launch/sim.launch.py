@@ -3,9 +3,12 @@
 Usage:
   ros2 launch gazebo sim.launch.py task:=1          # single lane
   ros2 launch gazebo sim.launch.py task:=2 rviz:=true
+  ros2 launch gazebo sim.launch.py task:=2 floor:=corridor
 """
 
 import os
+import tempfile
+import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -23,6 +26,21 @@ TASKS = {
 SPAWN_Z = 0.047  # Includes a small initial drop onto the 42.5 mm wheels.
 
 
+def corridor_world(world):
+    """Copy a task world, swapping its plain floor and sun for the corridor. Tapes and boxes stay the same."""
+    tree = ET.parse(world)
+    root = tree.getroot().find('world')
+    corridor = ET.parse(os.path.join(os.path.dirname(world), 'corridor', 'corridor.xml')).getroot()
+    for old in root.findall('scene') + root.findall('light') + root.findall("model[@name='floor']"):
+        root.remove(old)
+    root.extend(part for part in corridor if part.tag != 'tape')
+    for tape in root.findall("model[@name='lane_tape']//material"):
+        tape.extend(corridor.find('tape'))
+    with tempfile.NamedTemporaryFile(prefix='corridor_', suffix='.sdf', delete=False) as copy:
+        tree.write(copy)
+    return copy.name
+
+
 def launch_setup(context, *args, **kwargs):
     task = LaunchConfiguration('task').perform(context)
     if task not in TASKS:
@@ -38,6 +56,8 @@ def launch_setup(context, *args, **kwargs):
     desc_share = get_package_share_directory('description')
 
     world = os.path.join(gz_share, 'worlds', world_file)
+    if LaunchConfiguration('floor').perform(context) == 'corridor':
+        world = corridor_world(world)
     bridge_cfg = os.path.join(gz_share, 'config', 'bridge.yaml')
     params_file = os.path.join(gz_share, 'config', 'sim_params.yaml')
     def configured(*fixed):
@@ -58,7 +78,9 @@ def launch_setup(context, *args, **kwargs):
             + [world, '--force-version', '8'],
         additional_env={'GZ_SIM_SYSTEM_PLUGIN_PATH': os.pathsep.join([
             os.environ.get('GZ_SIM_SYSTEM_PLUGIN_PATH', ''),
-            os.environ.get('LD_LIBRARY_PATH', '')])},
+            os.environ.get('LD_LIBRARY_PATH', '')]),
+            'GZ_SIM_RESOURCE_PATH': os.pathsep.join([
+                os.environ.get('GZ_SIM_RESOURCE_PATH', ''), os.path.join(gz_share, 'worlds')])},
         name='gazebo', output='screen', on_exit=Shutdown())
 
     robot_state_publisher = Node(
@@ -143,6 +165,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('task', default_value='1', choices=list(TASKS),
                               description='1 = single lane, 2 = two lanes with obstacles'),
+        DeclareLaunchArgument('floor', default_value='plain', choices=['plain', 'corridor'],
+                              description='plain grey floor, or the real corridor (floor, walls and lamps)'),
         DeclareLaunchArgument('noisy', default_value='true', choices=['true', 'false', 'harsh']),
         DeclareLaunchArgument('extra_params', default_value='', description='Optional ROS YAML layered after defaults'),
         DeclareLaunchArgument('seed', default_value='21'),

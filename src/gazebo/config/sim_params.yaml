@@ -69,8 +69,8 @@ diff_drive_controller_node:
     wheel_command_topic: wheel_commands  # JointState velocity setpoints in rad/s.
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0435
-    wheel_track_m: 0.177
+    wheel_radius_m: 0.0449
+    wheel_track_m: 0.1768
     command_timeout_sec: 0.5
 
 wheel_command_bridge_node:
@@ -90,8 +90,8 @@ localization_node:
     base_frame: localization/base_link
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0435
-    wheel_track_m: 0.177
+    wheel_radius_m: 0.0449
+    wheel_track_m: 0.1768
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5
 

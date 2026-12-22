@@ -1,34 +1,41 @@
-# CAD screenshot estimates; .069m solid support overhang is tentative, optical frustum excluded.
+# From the Saye2Nafso SolidWorks assembly (CAD/cad-measurements.json, 21 Dec 2026).
+# base_link = drive-axle midpoint, x forward (camera end), y left, z up.
+# Masses: datasheet/listing values, PLA 25% infill for printed parts; CAD materials are not used.
 frames:
   base: base_link
   odom: odom
 base:
-  length: 0.23842
-  width: 0.14
-  height: 0.05
-  z_offset: 0.025
-  mass: 0.98
-  x_offset: 0.07679
+  # Chassis plate + electronics stack, used for collision only (visuals come from cad_parts.xacro).
+  length: 0.220
+  width: 0.140
+  height: 0.0506
+  z_offset: 0.0003
+  x_offset: 0.086
+  # Not in the CAD: 200 g power bank (Pi supply) + ~40 g wires/screws. Position is a guess: confirm.
+  mass: 0.24
+  mass_x: 0.086
+  mass_z: -0.005
 wheels:
-  radius: 0.0435
-  width: 0.03
-  mass: 0.1
-  track: 0.177
+  radius: 0.0449       # CAD tyre: 89.8 mm diameter (sold as 85 mm); measure the real rolling radius
+  width: 0.0301
+  mass: 0.0647         # wheel ~50 g (listings 43-85 g) + 14.7 g brass coupler
+  track: 0.1768
   x_offset: 0.0
   friction: 1.0
 casters:
-  radius: 0.015
-  mass: 0.02
-  x_offset: 0.172
+  radius: 0.006
+  mass: 0.002          # ball only; caster body and spacer are in cad_parts.xacro
+  x_offset: 0.171
+  bottom_z: -0.0425    # CAD: ball bottom sits 2.4 mm above the wheel bottom (-0.0449), so the car leans ~0.8 deg nose-down
 sensors:
   camera:
     frame: camera_link
     parent: base_link
-    x: 0.196
+    x: 0.180             # CAD camera board on the adjustable holder, tilted 27.5 deg down
     y: 0.0
-    z: 0.06107
+    z: 0.045
     roll: 0.0
-    pitch: 0.5236
+    pitch: 0.480
     yaw: 0.0
     update_rate: 30
     width: 640
@@ -39,9 +46,9 @@ sensors:
   imu:
     frame: imu_link
     parent: base_link
-    x: 0.0
+    x: 0.086             # CAD MPU-6050 position on the chassis; chip axes assumed aligned with base_link
     y: 0.0
-    z: 0.03
+    z: -0.019
     roll: 0.0
     pitch: 0.0
     yaw: 0.0
@@ -49,9 +56,9 @@ sensors:
   ultrasonic:
     frame: ultrasonic_link
     parent: base_link
-    x: 0.196
+    x: 0.1755            # CAD VL53L0X front face, facing forward
     y: 0.0
-    z: 0.02
+    z: 0.016
     roll: 0.0
     pitch: 0.0
     yaw: 0.0
@@ -67,10 +74,9 @@ sensors:
     right_frame: right_wheel_link
     ticks_per_rev: null
 envelope:
-  length: 0.3085
-  width: 0.207
-  height: 0.11457
-  rear_extent: 0.0435
-  front_extent: 0.265
-  status: dimensioned chassis/wheels plus conservative estimated 69mm solid bracket;
-    optical frustum excluded
+  length: 0.265
+  width: 0.2069
+  height: 0.1118
+  rear_extent: 0.0449
+  front_extent: 0.2201
+  status: from CAD; front = adjustable camera mount, rear = tyre; total mass ~0.95 kg incl. power bank estimate

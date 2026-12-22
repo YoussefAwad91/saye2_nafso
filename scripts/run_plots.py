@@ -41,6 +41,7 @@ REASONS = {
     'effective_actuator_not_zero': 'the wheels were still being driven at the end',
     'physical_stop_not_settled': 'the car was still moving at the end',
     'runtime_or_control_failure': 'a program reported an error',
+    'program_ended_early': 'a program closed before the run was over',
     'launch_exit': 'the simulator did not close cleanly',
     'truth_coverage_gap': 'the recording has a gap', 'missing_truth': 'nothing was recorded',
     'nonfinite_truth': 'the recording has invalid numbers'}

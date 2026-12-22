@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NORMAL = yaml.safe_load((ROOT / 'src/gazebo/config/sim_params.yaml').read_text())
 NOISE = {'Clean': ('false', 'Perfect sensors and motors.'),
          'Normal': ('true', 'Small sensor errors, like the real car on a good day.'),
-         'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera.')}
+         'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera. The car does not pass this yet.')}
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ class Setting:
 LANE, NOISY, ERRORS = 'lane_controller_node', ('Normal', 'Harsh'), 'Sensor errors'
 SETTINGS = [
     Setting(LANE, 'cruise_speed_mps', 'Car speed', 'm/s', .15, .5, .05,
-            'Higher: finishes sooner, with less time to turn. Lower: slower and calmer.', 'Main'),
+            'Higher: finishes sooner, but at 0.3 the car stopped after the first box in Task 2. Lower: calmer.', 'Main'),
     Setting(LANE, 'lateral_gain', 'Pull to the lane centre', 'strength', .5, 6, .5,
             'Higher: returns to the middle faster, but may weave. Lower: gentler, drifts further.', 'Main'),
     Setting('obstacle_detector_node', 'detection_range_m', 'Notices a box from', 'm', .5, 1.2, .1,

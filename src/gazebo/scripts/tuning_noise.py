@@ -5,6 +5,7 @@ import math
 from collections import deque
 import signal
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -83,13 +84,21 @@ class HarshTransport(Node):
 
 def main():
     # Ctrl+C only sets a flag, so the message being handled is finished before closing.
+    # A second Ctrl+C stops the program at once, in case it is stuck.
     closing = []
-    signal.signal(signal.SIGINT, lambda *_: closing.append(True))
+
+    def close(*_):
+        closing.append(True)
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+    signal.signal(signal.SIGINT, close)
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = HarshTransport()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
     try:
         while rclpy.ok() and not closing:
-            rclpy.spin_once(node, timeout_sec=0.1)
+            executor.spin_once(timeout_sec=0.1)
     finally:
         node.destroy_node()
         rclpy.try_shutdown()

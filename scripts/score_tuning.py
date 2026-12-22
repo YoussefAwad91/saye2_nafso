@@ -2,12 +2,15 @@
 import json, math
 from pathlib import Path
 import re
+from run_data import robot_config
 from summarize_run import rectangle, separation, pose
+
+ROBOT = robot_config()
 
 
 def geometry(sample, task=2):
     _, x, y, yaw = sample
-    poly = rectangle(x, y, yaw, 0.0449, 0.2201, 0.10345)
+    poly = rectangle(x, y, yaw, ROBOT['rear'], ROBOT['front'], ROBOT['half_width'])
     road = (0.4 if task == 2 else 0.2) - 0.01 - max((abs(v[1]) for v in poly))
     boxes = [rectangle(x, y, 0, 0.1, 0.1, 0.1) for x, y in [(4, -0.2), (8, 0.2)]] if task == 2 else []
     return (road, min((separation(poly, b) for b in boxes), default=1000000000.0),

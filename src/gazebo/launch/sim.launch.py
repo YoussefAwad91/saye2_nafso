@@ -20,7 +20,7 @@ TASKS = {
     '1': ('task1_lane.sdf', 0.15, 0.0, 0.0),        # centre of the single lane
     '2': ('task2_two_lane.sdf', 0.15, -0.20, 0.0),  # centre of the RIGHT lane
 }
-SPAWN_Z = 0.049  # Includes a small initial drop onto the 43.5 mm wheels.
+SPAWN_Z = 0.047  # Includes a small initial drop onto the 42.5 mm wheels.
 
 
 def launch_setup(context, *args, **kwargs):

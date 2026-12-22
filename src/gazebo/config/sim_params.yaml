@@ -32,7 +32,7 @@ lane_controller_node:
     cruise_speed_mps: 0.25                     # Forward speed during lane following and lane changes.
     lane_width_m: 0.40                         # Nominal lane width used by lane geometry.
     lane_center_offset_factor: 0.0             # Signed lane-width fraction from center: positive left, negative right.
-    robot_width_m: 0.207                        # Robot body width used to calculate safe lane limits.
+    robot_width_m: 0.213                        # Robot body width used to calculate safe lane limits.
     lane_boundary_margin_m: 0.02               # Extra clearance from each lane boundary.
     lane_change_length_m: 2.1                  # Longitudinal distance for the complete S-curve.
     lane_change_approach_length_m: 0.75         # Distance over which the curve reaches obstacle clearance.
@@ -69,8 +69,8 @@ diff_drive_controller_node:
     wheel_command_topic: wheel_commands  # JointState velocity setpoints in rad/s.
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0449
-    wheel_track_m: 0.1768
+    wheel_radius_m: 0.0425
+    wheel_track_m: 0.183
     command_timeout_sec: 0.5
 
 wheel_command_bridge_node:
@@ -90,8 +90,8 @@ localization_node:
     base_frame: localization/base_link
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0449
-    wheel_track_m: 0.1768
+    wheel_radius_m: 0.0425
+    wheel_track_m: 0.183
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5
 

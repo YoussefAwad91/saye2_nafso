@@ -18,17 +18,17 @@ base:
   mass_x: 0.086
   mass_z: -0.005
 wheels:
-  radius: 0.0449       # CAD tyre: 89.8 mm diameter (sold as 85 mm); measure the real rolling radius
+  radius: 0.0425       # Measured on the car: 85 mm diameter (the CAD tyre was drawn at 89.8 mm)
   width: 0.0301
   mass: 0.0647         # wheel ~50 g (listings 43-85 g) + 14.7 g brass coupler
-  track: 0.1768
+  track: 0.183         # Measured on the car, wheel centre to wheel centre
   x_offset: 0.0
   friction: 1.0
 casters:
   radius: 0.006
   mass: 0.002          # ball only; caster body and spacer are in cad_parts.xacro
   x_offset: 0.171
-  bottom_z: -0.0425    # CAD: ball bottom sits 2.4 mm above the wheel bottom (-0.0449), so the car leans ~0.8 deg nose-down
+  bottom_z: -0.0425    # CAD: ball bottom, level with the wheel bottom, so the car sits flat
 sensors:
   camera:
     frame: camera_link
@@ -76,9 +76,9 @@ sensors:
     right_frame: right_wheel_link
     ticks_per_rev: null
 envelope:
-  length: 0.265
-  width: 0.2069
+  length: 0.2626
+  width: 0.2131        # track + wheel width
   height: 0.1118
-  rear_extent: 0.0449
+  rear_extent: 0.0425
   front_extent: 0.2201
-  status: from CAD; front = adjustable camera mount, rear = tyre; total mass ~0.97 kg incl. power bank estimate
+  status: CAD body with the measured wheels; front = adjustable camera mount, rear = tyre; total mass ~0.97 kg incl. power bank estimate

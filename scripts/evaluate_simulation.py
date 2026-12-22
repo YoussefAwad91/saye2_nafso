@@ -24,6 +24,8 @@ from rclpy.executors import ExternalShutdownException
 from interfaces.msg import LaneInfo, ObstacleInfo
 from rosidl_runtime_py.convert import message_to_ordereddict
 
+REPLY_LIMIT_S=3.  # Longest wait for one program's settings before asking again.
+
 
 class Capture(Node):
     def __init__(self, stream, output, harsh=False):
@@ -31,7 +33,7 @@ class Capture(Node):
         self.stream=stream
         self.output=output
         self.model_hash=None
-        self.resolved={};self.param_pending=set()
+        self.resolved={};self.param_request={};self.param_due={};self.param_log={}
         self.param_clients={name:AsyncParameterClient(self,name) for name in [
             '/lane_controller_node','/mission_manager_node','/diff_drive_controller_node',
             '/localization_node','/lane_detector_node','/obstacle_detector_node',
@@ -57,25 +59,50 @@ class Capture(Node):
             self.create_subscription(kind,topic,lambda msg,t=topic:self.record(t,msg),qos_profile_sensor_data)
 
     def capture_parameters(self):
+        """Ask every program for its settings; ask again when an answer takes over REPLY_LIMIT_S."""
+        now=time.monotonic()
         for name,client in self.param_clients.items():
-            if name not in self.resolved and name not in self.param_pending and client.services_are_ready():
-                self.param_pending.add(name)
-                client.list_parameters(callback=lambda future,n=name,c=client:self.parameter_names(n,c,future))
+            if name in self.resolved:
+                continue
+            if not client.services_are_ready():
+                self.parameter_note(name,'service not ready'); continue
+            if now<self.param_due.get(name,0.):
+                continue
+            number=self.param_request.get(name,0)+1
+            self.param_request[name]=number
+            self.param_due[name]=now+REPLY_LIMIT_S
+            self.parameter_note(name,'asked' if number==1 else f'asked again ({number})')
+            client.list_parameters(callback=lambda f,n=name,c=client,k=number:self.parameter_names(n,c,k,f))
 
-    def parameter_names(self,name,client,future):
+    def parameter_note(self,name,state):
+        log=self.param_log.setdefault(name,[])
+        if not log or log[-1][1]!=state:
+            log.append((round(time.monotonic()-self.start,2),state))
+
+    def parameter_reply(self,name,number,future):
+        """The reply, or None when it failed or belongs to an earlier request."""
+        if number!=self.param_request[name] or name in self.resolved:
+            self.parameter_note(name,f'late reply to request {number} ignored'); return None
         if future.exception():
-            self.param_pending.discard(name);return
-        names=future.result().result.names
-        client.get_parameters(names,callback=lambda f,n=name,keys=names:self.parameter_values(n,keys,f))
+            self.parameter_note(name,f'request {number} failed: {future.exception()}'); return None
+        return future.result()
 
-    def parameter_values(self,name,names,future):
-        self.param_pending.discard(name)
-        if future.exception():return
+    def parameter_names(self,name,client,number,future):
+        reply=self.parameter_reply(name,number,future)
+        if reply is not None:
+            names=reply.result.names
+            client.get_parameters(names,callback=lambda f,n=name,k=number,keys=names:self.parameter_values(n,k,keys,f))
+
+    def parameter_values(self,name,number,names,future):
+        reply=self.parameter_reply(name,number,future)
+        if reply is None:
+            return
         fields=['', 'bool_value', 'integer_value', 'double_value', 'string_value',
                 'byte_array_value', 'bool_array_value', 'integer_array_value',
                 'double_array_value', 'string_array_value']
         self.resolved[name]={key:message_to_ordereddict(value)[fields[value.type]] if value.type else None
-                             for key,value in zip(names,future.result().values)}
+                             for key,value in zip(names,reply.values)}
+        self.parameter_note(name,'answered')
 
     def model(self,msg):
         self.model_hash=hashlib.sha256(msg.data.encode()).hexdigest()
@@ -156,6 +183,7 @@ def main():
             result=dict(command=command,reason=reason,wall_s=time.monotonic()-node.start,
                         truth_first=node.truth[0] if node.truth else None,
                         truth_last=node.truth[-1] if node.truth else None,
+                        parameter_requests=node.param_log,
                         launch_exit=process.returncode,
                         camera_rates={k:dict(frames=len(v),first=v[0] if v else None,last=v[-1] if v else None,
                             simulation_fps=(len(v)-1)/(v[-1]-v[0]) if len(v)>1 and v[-1]>v[0] else None)

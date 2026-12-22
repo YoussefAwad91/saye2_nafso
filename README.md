@@ -101,7 +101,7 @@ The colours follow a photo. The width, lamp spacing and lamp strength are estima
 | Normal | Wheel sensors with 453.2 counts per turn, 0.5% wheel size error, gyro noise 0.001 rad/s and offset 0.003 rad/s, distance error of 4% (at least 1 cm), 3% missing distance readings |
 | Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m) and 15% missing readings |
 
-**The car does not pass Harsh yet.** With seeds 21 to 25 it passed 1 of 5 Task 1 runs and none of 5 Task 2 runs. Slipping, unequal wheels and late commands together push it over the tape, or stop it settling after a lane change. At the Normal level it passed all 5 Task 2 runs.
+**The car does not pass Harsh yet.** Out of 12 runs it passed 1 of 6 in Task 1 and none of 6 in Task 2, and once it touched a box. Slipping, unequal wheels and late commands together push it over the tape, or stop it settling after a lane change. At the Normal level it passed all 5 Task 2 runs.
 
 The same seed repeats the same errors. These levels are chosen scenarios, not measurements of the real car. The filter only knows the wheels and the gyro, so its position slowly drifts, and wheel slip makes it think the car went further than it did.
 

@@ -94,6 +94,7 @@ localization_node:
     wheel_track_m: 0.183
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5
+    position_from: filter               # filter: wheels and gyro together. wheels: wheels alone, only to compare.
 
 # Declared simulation scenarios, not measured hardware calibration.
 sensor_noise_adapter:

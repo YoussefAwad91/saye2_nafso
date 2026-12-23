@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Several seeds, one simulation at a time, then one table and one plot per question.
 
-Usage: run_many.py OUTPUT_FOLDER [--tasks 2] [--noise false true harsh] [--seeds 21 22 23 24 25]
+Usage: run_many.py OUTPUT_FOLDER [--tasks 2] [--noise false true sensors harsh] [--seeds 21 22 23 24 25]
                    [--floor plain|corridor] [--extra-params FILE] [--plots-only]
 Finished runs are kept, so running the same line again carries on where it stopped.
 It refuses a folder whose runs used other settings or other code.
@@ -24,12 +24,12 @@ import run_plots as plots
 from run_control import close_run, other_simulators
 from run_data import ROOT
 
-NAMES = [('false', 'Clean'), ('true', 'Normal'), ('harsh', 'Harsh')]
+NAMES = [('false', 'Clean'), ('true', 'Normal'), ('sensors', 'New noise'), ('harsh', 'Harsh')]
 QUESTIONS = {   # file name: result key, scale, axis label, reference line
     'lane_error': ('lane_centre_error_worst_m', 100, 'Worst distance from lane centre (cm)', None),
     'box_gap': ('closest_gap_to_box_m', 100, 'Closest gap to a box (cm)', (0, 'touching')),
     'finish_time': ('finish_time_s', 1, 'Finish time (s)', None),
-    'inside_ellipse': ('inside_2sigma_percent', 1, 'Time inside the 2σ ellipse (%)', (plots.IDEAL_INSIDE, 'should be 86.5%')),
+    'inside_ellipse': ('inside_2sigma_percent', 1, 'Truth inside the orange oval (% of the time)', (plots.IDEAL_INSIDE, 'about 86% is right')),
     'forward_error': ('final_forward_error_m', 100, 'Forward position error at the end (cm)', (0, None))}
 
 
@@ -141,7 +141,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
     parser.add_argument('--tasks', type=int, nargs='+', default=[2])
-    parser.add_argument('--noise', nargs='+', choices=[k for k, _ in NAMES], default=[k for k, _ in NAMES])
+    parser.add_argument('--noise', nargs='+', choices=[k for k, _ in NAMES], default=['false', 'true', 'harsh'])
     parser.add_argument('--seeds', type=int, nargs='+', default=[21, 22, 23, 24, 25])
     parser.add_argument('--floor', choices=['plain', 'corridor'], default='plain')
     parser.add_argument('--extra-params', type=Path)

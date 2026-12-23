@@ -6,12 +6,13 @@ from sensor_msgs.msg import Imu, JointState
 from localization.localization_node import LocalizationNode
 
 
-def node():
+def node(position_from='filter'):
     n=object.__new__(LocalizationNode)
     n.cfg=dict(initial_x=.15,initial_y=0.,initial_yaw=0.,sensor_timeout_sec=.3,
                wheel_radius_m=.0435,wheel_track_m=.177,encoder_cpr=453.2,
                left_wheel_joint='left_wheel_joint',right_wheel_joint='right_wheel_joint',
-               odom_frame='odom',base_frame='localization/base_link')
+               odom_frame='odom',base_frame='localization/base_link',
+               position_from=position_from)
     clock=SimpleNamespace(time=0.)
     n.get_clock=lambda:SimpleNamespace(now=lambda:SimpleNamespace(nanoseconds=int(clock.time*1e9)))
     n.get_logger=lambda:SimpleNamespace(error=lambda text:None,info=lambda text:None)
@@ -90,3 +91,18 @@ def test_stationary_bias_calibration_gates_output_and_rejects_duplicates():
     assert abs(n.gyro_bias-.003)<1e-12
     assert len(n.gyro_calibration)==50
     assert abs(n.filter.state[3])<1e-9
+
+
+def test_wheels_only_ignores_the_gyro_but_still_needs_it_to_start():
+    turns=[]
+    for choice in ('filter','wheels'):
+        n,c=node(choice)
+        for i in range(20):
+            c.time=.04+.02*i
+            n.enqueue(wheel(.02*i),'wheel'); n.enqueue(gyro(.02*i),'gyro'); n.publish()
+        turns.append(n.filter.state[2])
+        assert n.messages
+    assert turns[0]>.005 and turns[1]==0.
+    n,c=node('wheels'); c.time=.04
+    n.enqueue(wheel(0),'wheel'); n.publish()
+    assert not n.messages

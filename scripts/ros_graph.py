@@ -28,6 +28,7 @@ NODES = {
     'ultrasonic_sim_adapter': ('Simulator', 'gazebo', 'Turns the Gazebo beam into a noisy range reading', 'src/gazebo/scripts/scan_to_range.py', None),
     'wheel_command_bridge_node': ('Simulator', 'gazebo', 'Sends each wheel its speed', 'src/gazebo/scripts/wheel_command_bridge.py', None),
     'harsh_transport': ('Simulator', 'gazebo', 'Delays commands and slows the camera in harsh runs', 'src/gazebo/scripts/tuning_noise.py', None),
+    'camera_noise': ('Simulator', 'gazebo', 'Spoils the camera pictures in the New noise option', 'src/gazebo/scripts/camera_noise.py', None),
     'robot_state_publisher': ('Simulator', 'robot_state_publisher', 'Publishes where each robot part is', 'src/description/urdf/robot.urdf.xacro', None),
     'simulation_evaluator': ('Scoring only', 'scripts', 'Records the run and the true position; publishes nothing', 'scripts/evaluate_simulation.py', 'record')}
 COLOURS = {'Perception': '#e9d8a6', 'Localization': '#f0c3a8', 'Control': '#cfe0c3', 'Simulator': '#e3e0d8', 'Scoring only': '#d9cfe8', 'Viewers': '#ffffff'}

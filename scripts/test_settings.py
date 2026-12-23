@@ -51,6 +51,7 @@ def test_a_saved_set_is_checked_again_when_opened(tmp_path):
 
 
 def test_settings_say_when_they_do_nothing():
-    assert set(NOISE) == {'Clean', 'Normal', 'Harsh'}
+    assert set(NOISE) == {'Clean', 'Normal', 'New noise', 'Harsh'}
+    assert BY_ID['sensor_noise_adapter.gyro_noise_std'].used(2, 'New noise') and not BY_ID[MISSING].used(2, 'New noise')
     assert BY_ID[MISSING].used(2, 'Harsh') and not BY_ID[MISSING].used(2, 'Normal')
     assert BY_ID['obstacle_detector_node.detection_range_m'].used(1, 'Normal')

@@ -23,13 +23,16 @@ class LocalizationNode(Node):
                         base_frame='localization/base_link', left_wheel_joint='left_wheel_joint',
                         right_wheel_joint='right_wheel_joint', wheel_radius_m=.0435,
                         wheel_track_m=.177, update_rate_hz=50., sensor_timeout_sec=.3,
-                        initial_x=.15, initial_y=0., initial_yaw=0., encoder_cpr=453.2)
+                        initial_x=.15, initial_y=0., initial_yaw=0., encoder_cpr=453.2,
+                        position_from='filter')   # 'filter': wheels and gyro. 'wheels': wheels alone, to compare
         for key, value in defaults.items():
             self.declare_parameter(key, value)
         self.cfg = {k: self.get_parameter(k).value for k in defaults}
         if any(not math.isfinite(self.cfg[k]) or self.cfg[k] <= 0 for k in
                ['wheel_radius_m', 'wheel_track_m', 'update_rate_hz', 'sensor_timeout_sec', 'encoder_cpr']):
             raise ValueError('geometry, rates, timeout and CPR must be positive')
+        if self.cfg['position_from'] not in ('filter', 'wheels'):
+            raise ValueError("position_from must be 'filter' or 'wheels'")
         self.last_clock = self.get_clock().now().nanoseconds*1e-9
         self.pending = []
         self.sequence = itertools.count()
@@ -97,7 +100,11 @@ class LocalizationNode(Node):
         self.filter.speed = r*(rates[0]+rates[1])/2
         self.filter.speed_var = displacement_var/(2*dt*dt) + .005**2
         omega_var = 2*displacement_var/(track*track*dt*dt) + .01**2
-        self.filter.rate_update(r*(rates[1]-rates[0])/track, omega_var)
+        turning = r*(rates[1]-rates[0])/track
+        if self.cfg['position_from'] == 'wheels':
+            self.filter.set_turning(turning, omega_var)
+        else:
+            self.filter.rate_update(turning, omega_var)
 
     def imu(self, msg):
         variance = msg.angular_velocity_covariance[8]
@@ -122,7 +129,7 @@ class LocalizationNode(Node):
                 return
             self.gyro_bias = sum(self.gyro_calibration)/len(self.gyro_calibration)
             self.get_logger().info(f'Stationary gyro bias calibrated: {self.gyro_bias:.6f} rad/s')
-        if self.accept(msg, 'gyro') is None:
+        if self.accept(msg, 'gyro') is None or self.cfg['position_from'] == 'wheels':
             return
         self.filter.rate_update(msg.angular_velocity.z-self.gyro_bias, max(variance, 1e-6))
 

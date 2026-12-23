@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FINISH_LINE_M = 10.0
 BOXES = [(4.0, -0.2), (8.0, 0.2)]       # Task 2 box centres; each is 0.1 x 0.1 m half-size
 BOX_HALF = 0.1
+STILL = 50                              # gyro readings averaged while the car stands still, as in localization_node.py
 IDEAL_INSIDE = 100 * (1 - math.exp(-2))  # 2D Gaussian inside its 2-sigma ellipse: 86.5 %
 
 
@@ -57,6 +58,7 @@ class RunData:
         self.estimate = []     # t x y yaw v w Pxx Pxy Pyy Pyawyaw
         self.wheels = []       # t left right (rad/s, as measured)
         self.gyro = []         # t rate
+        self.accel = []        # t forward acceleration
         self.range = []        # t distance (nan = missing, inf = clear) limit
         self.lane = []         # t detected offset heading confidence
         self.command = []      # t v w
@@ -89,6 +91,8 @@ class RunData:
             self.wheels.append((_stamp(m), rate['left_wheel_joint'], rate['right_wheel_joint']))
         elif topic == 'imu/data':
             self.gyro.append((_stamp(m), m['angular_velocity']['z']))
+            if 'linear_acceleration' in m:
+                self.accel.append((_stamp(m), m['linear_acceleration']['x']))
         elif topic == 'ultrasonic/range':
             self.range.append((_stamp(m), m['range'], m['max_range']))
         elif topic == 'lane_info':
@@ -154,7 +158,7 @@ class RunData:
         if old(self.lane, 1.):
             return False, 'no fresh camera picture'
         if old([r for r in self.range[-20:] if r[1] is not None and not math.isnan(r[1])], .5):
-            return False, 'the distance sensor gives no reading'
+            return False, 'the ToF sensor gives no reading'
         if self.no_way_round:
             return False, "there is a box ahead and the camera can't see a clear lane beside it"
         return False, "the camera can't see the lane clearly enough"
@@ -213,6 +217,18 @@ def wheel_only_path(wheels, radius, track, start):
     return np.column_stack([w[:, 0], x, y, yaw])
 
 
+def added_up(rows, times=1):
+    """(t, reading added up over time), once or twice, after taking off the average of the first 50 still readings."""
+    a = _array(rows, 2)
+    if len(a) <= STILL:
+        return np.empty(0), np.empty(0)
+    dt, value = np.diff(a[:, 0], prepend=a[0, 0]), a[:, 1] - a[:STILL, 1].mean()
+    value[:STILL] = 0.
+    for _ in range(times):
+        value = np.cumsum(value * dt)
+    return a[:, 0], value
+
+
 def inside_ellipse(ex, ey, pxx, pxy, pyy, k=2.0):
     det = pxx * pyy - pxy ** 2
     d2 = (pyy * ex ** 2 - 2 * pxy * ex * ey + pxx * ey ** 2) / det
@@ -244,6 +260,14 @@ def table(run, cfg=None):
     out['sigma_x_m'], out['sigma_y_m'], out['cov_xy_m2'] = np.sqrt(est[:, 6]), np.sqrt(est[:, 8]), est[:, 7]
     out['wheel_only_x_m'] = at(t, wheel[:, 0], wheel[:, 1])
     out['wheel_only_y_m'] = at(t, wheel[:, 0], wheel[:, 2])
+    out['wheel_only_yaw_rad'] = at(t, wheel[:, 0], wheel[:, 3])
+    out['gyro_only_yaw_rad'] = at(t, *added_up(run.gyro))
+    yaw = np.unwrap(tru[:, 3])
+    ahead = np.diff(tru[:, 1], prepend=tru[0, 1]) * np.cos(yaw) + np.diff(tru[:, 2], prepend=tru[0, 2]) * np.sin(yaw)
+    out['true_distance_m'] = at(t, tru[:, 0], np.cumsum(ahead))
+    w = _array(run.wheels, 3)
+    out['wheel_distance_m'] = at(t, w[:, 0], np.cumsum(cfg['radius'] * (w[:, 1] + w[:, 2]) / 2 * np.diff(w[:, 0], prepend=w[0, 0]))) if len(w) else np.full(len(t), np.nan)
+    out['imu_distance_m'] = at(t, *added_up(run.accel, 2))
     inside, d2 = inside_ellipse(out['est_x_m'] - out['true_x_m'], out['est_y_m'] - out['true_y_m'],
                                 est[:, 6], est[:, 7], est[:, 8])
     out['inside_2sigma'] = inside.astype(int)

@@ -33,7 +33,8 @@ from rosidl_runtime_py.convert import message_to_ordereddict
 import yaml
 
 PROGRAMS=['/lane_controller_node','/mission_manager_node','/diff_drive_controller_node','/localization_node','/lane_detector_node',
-          '/obstacle_detector_node','/sensor_noise_adapter','/ultrasonic_sim_adapter','/wheel_command_bridge_node','/harsh_transport']
+          '/obstacle_detector_node','/sensor_noise_adapter','/ultrasonic_sim_adapter','/wheel_command_bridge_node']
+EXTRA={'harsh':'/harsh_transport','sensors':'/camera_noise'}   # the one program only this kind of run has
 REPLY_LIMIT_S=3.  # Longest wait for one program's settings before asking again.
 
 
@@ -41,6 +42,10 @@ def source_hashes():
     root=Path(__file__).resolve().parents[1]
     return {str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest() for part in ['scripts','src'] for f in (root/part).rglob('*')
             if f.is_file() and f.suffix in ('.py','.yaml','.sdf','.xacro','.xml') and '__pycache__' not in str(f)}
+
+
+def programs(noisy):
+    return PROGRAMS+([EXTRA[noisy]] if noisy in EXTRA else [])
 
 
 def expected_settings(task,noisy,seed,extra=None,floor='plain'):
@@ -53,13 +58,14 @@ def expected_settings(task,noisy,seed,extra=None,floor='plain'):
             expected.setdefault('/'+name.lstrip('/'),{}).update(part.get('ros__parameters') or {})
     expected.pop('/**',None)
     noise=dict(noisy=noisy!='false',harsh=noisy=='harsh',seed=int(seed))
-    for name,values in {'/sensor_noise_adapter':noise,'/ultrasonic_sim_adapter':noise,
+    for name,values in {'/sensor_noise_adapter':dict(noise,all_sensors=noisy=='sensors'),'/ultrasonic_sim_adapter':noise,
                         '/mission_manager_node':dict(required_switches=2 if task==2 else 0)}.items():
         expected.setdefault(name,{}).update(values)
+    if noisy in EXTRA:
+        expected.setdefault(EXTRA[noisy],{}).update(seed=int(seed))
     if noisy=='harsh':
-        expected['/harsh_transport']=dict(seed=int(seed))
         expected['/wheel_command_bridge_node']['wheel_command_topic']='simulation/delayed_wheel_commands'
-    return {name:expected.get(name,{}) for name in PROGRAMS if name!='/harsh_transport' or noisy=='harsh'}
+    return {name:expected.get(name,{}) for name in programs(noisy)}
 
 
 def settings_problems(expected,reported):
@@ -171,13 +177,13 @@ def typed_words():
 
 
 class Capture(Node):
-    def __init__(self, stream, output, harsh=False):
+    def __init__(self, stream, output, noisy='true'):
         super().__init__('simulation_evaluator')
         self.stream=stream
         self.output=output
         self.model_hash=None
         self.resolved={};self.param_request={};self.param_due={};self.param_log={}
-        self.param_clients={name:AsyncParameterClient(self,name) for name in PROGRAMS if name!='/harsh_transport' or harsh}
+        self.param_clients={name:AsyncParameterClient(self,name) for name in programs(noisy)}
         self.create_timer(1.,self.capture_parameters)
         self.create_subscription(String,"robot_description",self.model,QoSProfile(depth=1,durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.truth=[]
@@ -187,7 +193,7 @@ class Capture(Node):
         self.start=time.monotonic()
         self.camera_stamps={'raw': [], 'forwarded': []}
         self.create_subscription(Image, "camera/image_raw", self.image, qos_profile_sensor_data)
-        raw_topic='simulation/raw_camera' if harsh else 'camera/image_raw'
+        raw_topic='simulation/raw_camera' if noisy in EXTRA else 'camera/image_raw'
         self.create_subscription(Image,raw_topic,lambda msg:self.image(msg,'raw'),qos_profile_sensor_data)
         self.finished=False
         self.finish_time=None
@@ -195,7 +201,9 @@ class Capture(Node):
                            ('joint_states',JointState),('imu/data',Imu),('ultrasonic/range',Range),
                            ('lane_info',LaneInfo),('obstacle_info',ObstacleInfo),('cmd_vel',Twist),
                            ('wheel_commands/left',Float64),('wheel_commands/right',Float64),('mission_finished',Bool),('target_lane',Int8),('lane_change_active',Bool),('mission_stop',Bool)]:
-            self.create_subscription(kind,topic,lambda msg,t=topic:self.record(t,msg),qos_profile_sensor_data)
+            # The wheel and gyro readings are replayed later, so none may be lost while recording.
+            keep=QoSProfile(depth=500) if topic in ('joint_states','imu/data') else qos_profile_sensor_data
+            self.create_subscription(kind,topic,lambda msg,t=topic:self.record(t,msg),keep)
 
     def capture_parameters(self):
         """Ask every program for its settings; ask again when an answer takes over REPLY_LIMIT_S."""
@@ -273,7 +281,7 @@ class Capture(Node):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--task',type=int,choices=[1,2],required=True)
-    parser.add_argument('--noisy',choices=['true','false','harsh'],default='true')
+    parser.add_argument('--noisy',choices=['true','false','harsh','sensors'],default='true')
     parser.add_argument('--seed',type=int,default=21)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--extra-params',type=Path)
@@ -289,7 +297,7 @@ def main():
     os.environ['GZ_PARTITION']=os.environ.get('GZ_PARTITION','auto21_upgrade')
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     with (args.output/(name+'-samples.jsonl')).open('w') as samples, (args.output/(name+'-launch.log')).open('w') as log:
-        node=Capture(samples,args.output,args.noisy=='harsh')
+        node=Capture(samples,args.output,args.noisy)
         command=['ros2','launch','gazebo','sim.launch.py',f'task:={args.task}',f'headless:={str(not args.viewers).lower()}',f'noisy:={args.noisy}',f'seed:={args.seed}',f'floor:={args.floor}','paused:=true','rviz:=false','camera:=false']
         if args.extra_params:
             command += [f'extra_params:={args.extra_params.resolve()}']

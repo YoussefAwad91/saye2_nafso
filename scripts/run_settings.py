@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NORMAL = yaml.safe_load((ROOT / 'src/gazebo/config/sim_params.yaml').read_text())
 NOISE = {'Clean': ('false', 'Perfect sensors and motors.'),
          'Normal': ('true', 'Small sensor errors, like the real car on a good day.'),
+         'New noise': ('sensors', 'Normal, plus errors on the wheels, the gyro and the camera picture. The car passes Task 1 with this. It does not pass Task 2: it stops at the first box.'),
          'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera. The car does not pass this yet.')}
 
 CORRIDOR = yaml.safe_load((ROOT / 'src/gazebo/config/corridor_params.yaml').read_text())
@@ -34,7 +35,7 @@ class Setting:
     effect: str
     group: str
     tasks: tuple = (1, 2)
-    noise: tuple = ('Clean', 'Normal', 'Harsh')
+    noise: tuple = ('Clean', 'Normal', 'New noise', 'Harsh')
     scale: float = 1.       # shown value = scale x the value the program uses
     whole: bool = False
 
@@ -53,7 +54,7 @@ class Setting:
         if task not in self.tasks:
             return 'Not used in Task 1, which has no boxes.'
         if noise not in self.noise:
-            return 'Harsh fixes this at 15%.' if noise == 'Harsh' else 'Not used in Clean.'
+            return {'Harsh': 'Harsh fixes this at 15%.', 'New noise': 'New noise sets this itself.'}.get(noise, 'Not used in Clean.')
         return ''
 
     def read(self, text):
@@ -71,7 +72,7 @@ class Setting:
         return (int(value) if self.whole else value), ''
 
 
-LANE, NOISY, ERRORS = 'lane_controller_node', ('Normal', 'Harsh'), 'Sensor errors'
+LANE, NOISY, ERRORS = 'lane_controller_node', ('Normal', 'New noise', 'Harsh'), 'Sensor errors'
 SETTINGS = [
     Setting(LANE, 'cruise_speed_mps', 'Car speed', 'm/s', .15, .5, .05,
             'Higher: finishes sooner, but at 0.3 the car stopped after the first box in Task 2. Lower: calmer.', 'Main'),
@@ -96,17 +97,17 @@ SETTINGS = [
     Setting('sensor_noise_adapter', 'encoder_cpr', 'Wheel sensor detail', 'counts per turn', 50, 2000, 50,
             'Higher: measures wheel turning more finely. Lower: position jumps in bigger steps.', ERRORS, noise=NOISY),
     Setting('sensor_noise_adapter', 'wheel_calibration_error', 'Wheel size error', '%', 0, 3, .1,
-            'Higher: the car misjudges how far it has driven. Lower: distance is more accurate.', ERRORS, noise=NOISY, scale=100),
+            'Higher: the car misjudges how far it has driven. Lower: distance is more accurate.', ERRORS, noise=('Normal', 'Harsh'), scale=100),
     Setting('sensor_noise_adapter', 'gyro_noise_std', 'Gyro shake', 'rad/s', 0, .02, .001,
-            'Higher: the turning measurement jitters more. Lower: it is steadier.', ERRORS, noise=NOISY),
+            'Higher: the turning measurement jitters more. Lower: it is steadier.', ERRORS, noise=('Normal', 'Harsh')),
     Setting('sensor_noise_adapter', 'gyro_bias_std', 'Gyro offset', 'rad/s', 0, .02, .001,
             'Higher: the gyro is off by more, until the car measures it at the start. Lower: less to correct.', ERRORS, noise=NOISY),
-    Setting('ultrasonic_sim_adapter', 'relative_noise_std', 'Distance sensor error', '% of distance', 0, 20, 1,
+    Setting('ultrasonic_sim_adapter', 'relative_noise_std', 'ToF distance error', '% of distance', 0, 20, 1,
             'Higher: distance to a box jumps around more. Lower: it is steadier.', ERRORS, (2,), NOISY, 100),
-    Setting('ultrasonic_sim_adapter', 'minimum_noise_std_m', 'Smallest distance error', 'm', 0, .05, .005,
+    Setting('ultrasonic_sim_adapter', 'minimum_noise_std_m', 'Smallest ToF error', 'm', 0, .05, .005,
             'Higher: readings jitter even close to a box. Lower: close readings are steadier.', ERRORS, (2,), NOISY),
-    Setting('ultrasonic_sim_adapter', 'invalid_probability', 'Missing distance readings', '%', 0, 50, 1,
-            'Higher: the car stops more often to wait for a reading. Lower: it stops less.', ERRORS, noise=('Normal',), scale=100)]
+    Setting('ultrasonic_sim_adapter', 'invalid_probability', 'Missing ToF readings', '%', 0, 50, 1,
+            'Higher: the car stops more often to wait for a reading. Lower: it stops less.', ERRORS, noise=('Normal', 'New noise'), scale=100)]
 BY_ID = {s.id: s for s in SETTINGS}
 
 

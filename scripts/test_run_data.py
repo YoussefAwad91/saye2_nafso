@@ -17,7 +17,7 @@ def standing(seconds=5., **last):
 
 def test_each_stop_has_its_own_reason():
     assert 'camera picture' in standing(lane=[(10., True, 0, 0, 1)]).why_still()[1]
-    assert 'distance sensor' in standing(range=[(15., math.nan, 1.2)]).why_still()[1]
+    assert 'ToF sensor' in standing(range=[(15., math.nan, 1.2)]).why_still()[1]
     assert 'position' in standing(estimate=[(10.,)]).why_still()[1]
     assert 'lane beside it' in standing(no_way_round=True, range=[(14.9, .7, 1.2), (15., math.nan, 1.2)]).why_still()[1]
     assert 'see the lane' in standing().why_still()[1]

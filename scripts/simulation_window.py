@@ -24,6 +24,7 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as Canvas
 from matplotlib.figure import Figure
 import yaml
 
+import compare_page
 import run_plots as plots
 import run_settings
 from run_control import close_run, other_simulators
@@ -72,21 +73,23 @@ WRONG, CHANGED = '#b3261e', '#a83f14'
 
 
 def noise_rows(seed):
-    """Error, where it enters, normal, what harsh adds, what handles it. Harsh values come from the seed."""
+    """Error, where it enters, then its size in Normal, New noise and Harsh, and what handles it. Harsh values come from the seed."""
     h = plots.harsh_values(seed)
     left, right = ((s - 1) * 100 for s in h['motor_scales'])
     return [
-        ('Wheel counting steps', 'Wheel sensors', '453.2 counts per turn', 'same', 'Filter: measurement noise'),
-        ('Wheels not equal', 'Wheel sensors', 'up to ±0.5% each', 'same', 'Gyro corrects the turning'),
-        ('Wheel slip', 'Wheel sensors', 'none', '3 to 15%, in 2 s bursts', 'Stop point is past the line'),
-        ('Gyro shake', 'Gyro', '0.001 rad/s', 'same', 'Filter: measurement noise'),
-        ('Gyro offset', 'Gyro', '0.003 rad/s', 'same', 'Measured while standing still'),
-        ('Distance error', 'Distance sensor', '4%, at least 1 cm', 'same', 'Starts turning early'),
-        ('Distance limit', 'Distance sensor', '1.2 m', f"{h['tof_cap_m']:.2f} m", 'Path clears a box in less'),
-        ('Missing readings', 'Distance sensor', '3%', '15%', 'Car stops until one returns'),
-        ('Motors not equal', 'Wheel commands', 'none', f'left {left:+.1f}%, right {right:+.1f}%', 'Lane following corrects it'),
-        ('Command delay', 'Wheel commands', 'none', '0.1 to 0.3 s', 'Dropped if older than 0.4 s'),
-        ('Slow camera', 'Camera', '30 frames/s set', f"{h['camera_fps']:.0f} frames/s set", 'Car stops if lane is 0.5 s old')]
+        ('Wheel counting steps', 'Wheel sensors', '453.2 counts per turn', 'same', 'same', 'Filter: measurement noise'),
+        ('Wheels not equal', 'Wheel sensors', 'up to ±0.5% each', 'about 0.8% each way', 'same', 'Gyro corrects the turning'),
+        ('Wheel slip', 'Wheel sensors', 'none', 'none', '3 to 15%, in 2 s bursts', 'Stop point is past the line'),
+        ('Gyro shake', 'Gyro', '0.001 rad/s', '0.0017 rad/s', 'same', 'Filter: measurement noise'),
+        ('Gyro offset', 'Gyro', '0.003 rad/s', 'also drifts slowly', 'same', 'Measured while standing still'),
+        ('Distance error', 'ToF sensor', '4%, at least 1 cm', 'same', 'same', 'Starts turning early'),
+        ('Distance limit', 'ToF sensor', '1.2 m', 'same', f"{h['tof_cap_m']:.2f} m", 'Path clears a box in less'),
+        ('Missing readings', 'ToF sensor', '3%', 'same', '15%', 'Car stops until one returns'),
+        ('Motors not equal', 'Wheel commands', 'none', 'none', f'left {left:+.1f}%, right {right:+.1f}%', 'Lane following corrects it'),
+        ('Command delay', 'Wheel commands', 'none', 'none', '0.1 to 0.3 s', 'Dropped if older than 0.4 s'),
+        ('Slow camera', 'Camera', '30 frames/s set', 'same', f"{h['camera_fps']:.0f} frames/s set", 'Car stops if lane is 0.5 s old'),
+        ('Spoiled picture', 'Camera', 'none', 'grain, blur, uneven light, glare', 'none', 'Car stops if it cannot see the lane'),
+        ('Camera fitted crooked', 'Camera', 'none', 'about 1° each way', 'none', 'Nothing yet')]
 
 
 class Status(W.QLabel):
@@ -205,11 +208,11 @@ class Live(Canvas):
         self.lines = {}
         for ax in (self.road, self.close):
             self.lines[ax] = [ax.plot([], [], color=c, lw=w, ls=s, label=n)[0] for c, w, s, n in [
-                (plots.WHEELS, 1.6, '--', 'Wheels only'), (plots.TRUE, 2.4, '-', 'True path'), (plots.FILTER, 2, '-', 'Where the car believes it is')]]
+                (plots.WHEELS, 1.6, '--', 'Wheels only (no gyro)'), (plots.TRUE, 2.4, '-', 'True path'), (plots.FILTER, 2, '-', 'Combined: where it thinks it is')]]
         self.dot, = self.road.plot([], [], 'o', ms=9, color=plots.TRUE)
         self.road.set(xlim=(0, plots.TAPE_END_M + .1), ylim=(-.62, .62), yticks=[-.4, 0, .4], xlabel='Along the road (m)')
         self.road.legend(loc='lower center', bbox_to_anchor=(.5, 1), ncol=3, fontsize=11, columnspacing=1.2)
-        self.close.set_title('Close-up, with the 2σ ellipse', fontsize=12)
+        self.close.set_title('Close-up. Orange oval: how unsure the car is', fontsize=12)
         self.close.set_aspect('equal', adjustable='box')
         self.close.set_ylim(-.62, .62)
         self.bodies = []
@@ -322,6 +325,7 @@ class Window(W.QMainWindow):
         self.timer.start()
         self.viewers.toggled.connect(self._show_changes)
         self._choice_changed()
+        self.redraw()
 
     # ---- layout
     def _choice(self, names, pick, action):
@@ -422,9 +426,9 @@ class Window(W.QMainWindow):
         return [row for row in self.rows.values() if row.setting.group == name]
 
     def _noise_table(self):
-        self.noise = W.QTableWidget(11, 5, showGrid=False, wordWrap=True, editTriggers=W.QTableWidget.NoEditTriggers,
+        self.noise = W.QTableWidget(13, 6, showGrid=False, wordWrap=True, editTriggers=W.QTableWidget.NoEditTriggers,
                                     selectionMode=W.QTableWidget.NoSelection, focusPolicy=QtCore.Qt.NoFocus)
-        self.noise.setHorizontalHeaderLabels(['Error', 'Enters at', 'Normal', 'Harsh adds', 'What handles it'])
+        self.noise.setHorizontalHeaderLabels(['Error', 'Enters at', 'Normal', 'New noise', 'Harsh', 'What handles it'])
         self.noise.horizontalHeader().setDefaultAlignment(QtCore.Qt.AlignLeft)
         self.noise.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
         self.noise.verticalHeader().hide()
@@ -452,6 +456,8 @@ class Window(W.QMainWindow):
         self.sensors, pick = self._choice(plots.SENSORS, 0, self.redraw)
         pick.insertWidget(0, W.QLabel('Sensor'))
         column.addLayout(pick)
+        self.sensor_words = W.QLabel(objectName='effect', wordWrap=True)
+        column.addWidget(self.sensor_words)
         column.addWidget(self.live, 1)
         self.tabs.addTab(live, 'Live')
         done = W.QWidget()
@@ -473,14 +479,37 @@ class Window(W.QMainWindow):
         line.addWidget(self.replay_button)
         line.addWidget(self.export_button)
         column.addLayout(line)
+        self.plot_words = W.QLabel(objectName='effect', wordWrap=True)
+        column.addWidget(self.plot_words)
         self.plot_place = W.QVBoxLayout()
         column.addLayout(self.plot_place, 1)
         self.plot = None
         self.tabs.addTab(done, 'Result')
         self.tabs.setTabEnabled(1, False)
-        self.tabs.addTab(self._noise_table(), 'Noise levels')
-        self.tabs.setTabVisible(2, False)
+        self.tabs.addTab(self._compare(), 'Compare')
+        self.noise_tab = self.tabs.addTab(self._noise_table(), 'Noise levels')
+        self.tabs.setTabVisible(self.noise_tab, False)
         return side
+
+    def _compare(self):
+        """Recorded benchmark results. The same for every run, so nothing here changes while the car drives."""
+        page = W.QWidget()
+        column = W.QVBoxLayout(page)
+        self.compared, pick = self._choice(compare_page.NOISES, 0, lambda: self._show_compared())
+        pick.insertWidget(0, W.QLabel('Recorded with'))
+        pick.addStretch(1)
+        column.addLayout(pick)
+        self.compare_place = column
+        self.compare_plot = None
+        self._show_compared()
+        return page
+
+    def _show_compared(self):
+        if self.compare_plot:
+            self.compare_place.removeWidget(self.compare_plot)
+            self.compare_plot.deleteLater()
+        self.compare_plot = Canvas(compare_page.figure(self.compared.checkedButton().text()))
+        self.compare_place.addWidget(self.compare_plot, 1)
 
     # ---- the two views
     def _viewer_windows(self):
@@ -566,7 +595,7 @@ class Window(W.QMainWindow):
     def _show_more(self, on):
         self.more.setVisible(on)
         self.more_button.setText(('▾' if on else '▸') + '  More settings')
-        self.tabs.setTabVisible(2, on)
+        self.tabs.setTabVisible(self.noise_tab, on)
 
     def _choice_changed(self):
         self.noise_words.setText(run_settings.NOISE[self.level][1])
@@ -596,7 +625,7 @@ class Window(W.QMainWindow):
         for r, row in enumerate(noise_rows(self.seed())):
             for c, words in enumerate(row):
                 item = W.QTableWidgetItem(words)
-                if (c == 3 and self.level == 'Harsh' and words != 'same') or c == 0:
+                if (c == {'New noise': 3, 'Harsh': 4}.get(self.level) and words not in ('same', 'none')) or c == 0:
                     font = item.font()
                     font.setBold(True)
                     item.setFont(font)
@@ -683,7 +712,7 @@ class Window(W.QMainWindow):
         self.opened, self.start_when_ready = self.wanted(), start
         task, level, seed, changed = (self.opened[k] for k in ('task', 'level', 'seed', 'changed'))
         noisy = run_settings.NOISE[level][0]
-        folder = RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_task{task}_{level.lower()}_seed{seed}"
+        folder = RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_task{task}_{level.lower().replace(' ', '_')}_seed{seed}"
         folder.mkdir(parents=True)
         self.partition = f'window_{os.getpid()}_{int(time.time())}'
         self.env = dict(os.environ, GZ_PARTITION=self.partition, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '92'))
@@ -833,7 +862,7 @@ class Window(W.QMainWindow):
         finally:
             W.QApplication.restoreOverrideCursor()
         self.live.task = None
-        noise = {'clean': 'Clean', 'normal noise': 'Normal', 'harsh noise': 'Harsh'}[self.result['noise']]
+        noise = {'clean': 'Clean', 'normal noise': 'Normal', 'new noise': 'New noise', 'harsh noise': 'Harsh'}[self.result['noise']]
         settings = self.samples.with_name('settings.json')
         self.result_floor = 'Plain'
         if settings.exists():
@@ -861,7 +890,7 @@ class Window(W.QMainWindow):
         half = (len(cells) + 1) // 2
         lines = [f"<tr>{cells[i]}{cells[i + half] if i + half < len(cells) else ''}</tr>" for i in range(half)]
         title = f"Task {self.result['task']}, {self.result['noise']}, seed {self.result['seed']}" + (', corridor floor' if self.result_floor == 'Corridor' else '')
-        return f"<div style='font-size:13pt'>{title}</div><table style='font-size:11pt'>{''.join(lines)}</table>"
+        return f"<div style='font-size:13pt'>{title}</div><table style='font-size:11pt'>{''.join(lines)}</table><div style='font-size:10pt; color:#5d5a52'>Typical = RMS, an average in which big errors count more.</div>"
 
     def _proof(self, changed):
         """The changed settings beside the values the car's programs reported during the run."""
@@ -881,6 +910,7 @@ class Window(W.QMainWindow):
                                               for s, asked, got, same in rows if not same) + '.'
 
     def show_plot(self, *_):
+        self.plot_words.setText(plots.MEANING[self.plot_name.currentText()])
         if self.result is None:
             return
         if self.plot:
@@ -890,6 +920,7 @@ class Window(W.QMainWindow):
         self.plot_place.addWidget(self.plot, 1)
 
     def redraw(self, *_):
+        self.sensor_words.setText(plots.MEANING[self.sensors.checkedButton().text()])
         if self.run is None:
             return
         if self.process or self.replay is not None:

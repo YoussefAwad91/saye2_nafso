@@ -43,3 +43,15 @@ def test_reject_time_bounds_and_bad_updates_without_mutation():
     for rate,var in [(float('nan'),1),(1,0),(1,float('inf'))]:
         with pytest.raises(ValueError):
             f.rate_update(rate,var)
+
+
+def test_a_turning_speed_can_be_taken_as_it_is():
+    f=PlanarFilter()
+    f.predict_to(0)
+    f.rate_update(.3,1e-5)
+    f.set_turning(.1,.01)
+    before=f.state[2]
+    assert f.state[3]==.1 and f.P[3,3]==.01
+    assert not f.P[3,:3].any()
+    f.predict_to(.1)
+    assert math.isclose(f.state[2]-before,.01)

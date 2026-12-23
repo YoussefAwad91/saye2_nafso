@@ -5,6 +5,7 @@ import math
 import random
 import signal
 from harsh_model import traction
+import sensor_errors
 
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
@@ -17,7 +18,7 @@ from sensor_msgs.msg import Imu, JointState
 class SensorNoiseAdapter(Node):
     def __init__(self):
         super().__init__('sensor_noise_adapter')
-        for name, value in [('seed', 21), ('noisy', True), ('harsh', False), ('encoder_cpr', 453.2),
+        for name, value in [('seed', 21), ('noisy', True), ('harsh', False), ('all_sensors', False), ('encoder_cpr', 453.2),
                             ('gyro_noise_std', .001), ('gyro_bias_std', .003), ('wheel_calibration_error', .005)]:
             self.declare_parameter(name, value)
         self.seed = self.get_parameter('seed').value
@@ -25,7 +26,8 @@ class SensorNoiseAdapter(Node):
         self.cpr = float(self.get_parameter('encoder_cpr').value)
         if not math.isfinite(self.cpr) or self.cpr <= 0:
             raise ValueError('encoder_cpr must be positive')
-        self.gyro_std = float(self.get_parameter('gyro_noise_std').value)
+        self.all_sensors = self.get_parameter('all_sensors').value
+        self.gyro_std = sensor_errors.GYRO_NOISE if self.all_sensors else float(self.get_parameter('gyro_noise_std').value)
         self.bias_std = float(self.get_parameter('gyro_bias_std').value)
         if min(self.gyro_std, self.bias_std) < 0:
             raise ValueError('sensor standard deviations must be nonnegative')
@@ -37,6 +39,8 @@ class SensorNoiseAdapter(Node):
 
     def reset(self):
         self.rng = random.Random(self.seed + 1009)
+        self.errors = sensor_errors.motion_errors(self.seed)     # used by the 'sensors' option only
+        self.accel_rng = random.Random(self.seed + 4001)
         self.bias = self.rng.gauss(0, self.bias_std) if self.noisy else 0.
         self.slip_previous = None
         self.slip_angles = None
@@ -80,6 +84,8 @@ class SensorNoiseAdapter(Node):
         for name, angle in zip(msg.name, msg.position):
             error = self.get_parameter('wheel_calibration_error').value
             scale = 1+error if name == 'left_wheel_joint' else 1-error
+            if self.all_sensors:
+                scale = self.errors.get(name, 1.)
             positions.append(round(angle * scale / q) * q)
         if self.previous is None:
             self.previous = (t, positions)
@@ -102,6 +108,10 @@ class SensorNoiseAdapter(Node):
         out = copy.deepcopy(msg)
         out.orientation_covariance[0] = -1.0  # MPU6050 supplies no absolute yaw.
         out.angular_velocity.z += self.bias + (self.rng.gauss(0, self.gyro_std) if self.noisy else 0.)
+        if self.all_sensors:
+            out.angular_velocity.z += self.errors['gyro_drift'] * t
+            out.linear_acceleration.x += (self.errors['accel_offset'] + self.errors['accel_drift'] * t
+                                          + self.accel_rng.gauss(0, sensor_errors.ACCEL_NOISE))
         out.angular_velocity_covariance[8] = max(self.gyro_std**2, 1e-8)
         self.imu_pub.publish(out)
 

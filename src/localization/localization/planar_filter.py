@@ -1,4 +1,4 @@
-"""Four-state planar EKF; rates in rad/s, speed in m/s, time in seconds."""
+"""Five-value planar EKF: x, y, yaw, turning speed, forward speed; rates in rad/s, speed in m/s, time in seconds."""
 import math
 import numpy as np
 
@@ -27,6 +27,13 @@ class PlanarFilter:
     @speed_var.setter
     def speed_var(self, value):
         self.P[4, 4] = value
+
+    def set_turning(self, rate, variance):
+        """Take a turning speed as it is, without weighing it against anything."""
+        self.state[3] = rate
+        self.P[3, :] = 0.
+        self.P[:, 3] = 0.
+        self.P[3, 3] = variance
 
     def predict_to(self, stamp):
         if not math.isfinite(stamp):

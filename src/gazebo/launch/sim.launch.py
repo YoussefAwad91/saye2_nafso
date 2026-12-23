@@ -46,7 +46,8 @@ def launch_setup(context, *args, **kwargs):
     if task not in TASKS:
         raise RuntimeError(f"task must be one of {list(TASKS)}, got '{task}'")
     headless = LaunchConfiguration('headless').perform(context) == 'true'
-    harsh = LaunchConfiguration('noisy').perform(context) == 'harsh'
+    level = LaunchConfiguration('noisy').perform(context)
+    harsh, all_sensors = level == 'harsh', level == 'sensors'
     extra = LaunchConfiguration('extra_params').perform(context)
     if extra and not os.path.isfile(extra):
         raise RuntimeError(f'extra_params file does not exist: {extra}')
@@ -99,7 +100,7 @@ def launch_setup(context, *args, **kwargs):
     bridge = Node(
         package='ros_gz_bridge', executable='parameter_bridge', output='screen',
         parameters=configured({'config_file': bridge_cfg}),
-        remappings=[('camera/image_raw', 'simulation/raw_camera')] if harsh else [])
+        remappings=[('camera/image_raw', 'simulation/raw_camera')] if harsh or all_sensors else [])
 
     lane_detector = Node(
         package='perception', executable='lane_detector_node', output='screen',
@@ -134,7 +135,7 @@ def launch_setup(context, *args, **kwargs):
         parameters=configured({'required_switches': 2 if task == '2' else 0}))
 
     # Run as a plain script so it works even if the file has no execute bit (Windows mounts).
-    noise_args = ['--ros-args', '--params-file', params_file] + (['--params-file', extra] if extra else []) + ['-p', 'noisy:=' + ('true' if harsh else LaunchConfiguration('noisy').perform(context)), '-p', 'harsh:=' + str(harsh).lower(), '-p', 'seed:=' + LaunchConfiguration('seed').perform(context)]
+    noise_args = ['--ros-args', '--params-file', params_file] + (['--params-file', extra] if extra else []) + ['-p', 'noisy:=' + ('true' if harsh or all_sensors else level), '-p', 'harsh:=' + str(harsh).lower(), '-p', 'all_sensors:=' + str(all_sensors).lower(), '-p', 'seed:=' + LaunchConfiguration('seed').perform(context)]
     ultrasonic_adapter = ExecuteProcess(cmd=['python3', adapter] + noise_args, output='screen')
     sensor_adapter = ExecuteProcess(cmd=['python3', os.path.join(gz_share, 'scripts', 'sensor_noise_adapter.py')] + noise_args, output='screen')
     command_args = ['python3', wheel_command_adapter, '--ros-args', '--params-file', params_file]
@@ -162,7 +163,8 @@ def launch_setup(context, *args, **kwargs):
         sensor_adapter, ultrasonic_adapter, lane_detector, obstacle_detector,
         lane_controller, mission_manager, diff_drive_controller,
         wheel_command_bridge, localization,
-    ] + ([ExecuteProcess(cmd=['python3', os.path.join(gz_share, 'scripts', 'tuning_noise.py')] + noise_args, output='screen')] if harsh else []) + viewers
+    ] + ([ExecuteProcess(cmd=['python3', os.path.join(gz_share, 'scripts', 'tuning_noise.py' if harsh else 'camera_noise.py')] + noise_args,
+                         output='screen')] if harsh or all_sensors else []) + viewers
 
 
 def generate_launch_description():
@@ -171,7 +173,8 @@ def generate_launch_description():
                               description='1 = single lane, 2 = two lanes with obstacles'),
         DeclareLaunchArgument('floor', default_value='plain', choices=['plain', 'corridor'],
                               description='plain grey floor, or the real corridor (floor, walls and lamps)'),
-        DeclareLaunchArgument('noisy', default_value='true', choices=['true', 'false', 'harsh']),
+        DeclareLaunchArgument('noisy', default_value='true', choices=['true', 'false', 'harsh', 'sensors'],
+                              description='true = Normal, sensors = Normal plus noisy pictures, drifting gyro and wheel sizes from the seed'),
         DeclareLaunchArgument('extra_params', default_value='', description='Optional ROS YAML layered after defaults'),
         DeclareLaunchArgument('seed', default_value='21'),
         DeclareLaunchArgument('paused', default_value='false', choices=['true', 'false'],

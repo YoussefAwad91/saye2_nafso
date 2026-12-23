@@ -1,4 +1,4 @@
-"""Where the road runs, in the car's own position frame.
+"""Where the road runs, and how much the motors pull to one side.
 
 Each camera picture says where the lane was when the picture was taken. The wheels and
 the gyro carry that forward to now, so a late picture, or a moment without one while
@@ -11,6 +11,30 @@ import math
 
 def wrap_angle(angle):
     return math.atan2(math.sin(angle), math.cos(angle))
+
+
+class TurnTrim:
+    """Learn how much the car turns by itself, for example with unequal motors.
+
+    It compares the turning asked for with the turning measured by the car's own sensors.
+    The pull grows with speed, so it is kept as turning per metre.
+    """
+
+    def __init__(self, time_constant_s=1.0, limit_per_m=1.2):
+        self.time_constant = time_constant_s
+        self.limit = limit_per_m
+        self.per_metre = 0.0
+
+    def learn(self, wanted_rps, measured_rps, speed_mps, dt):
+        """Skip a standing or starting car: its wheels do not show the pull."""
+        if (speed_mps < 0.1 or not math.isfinite(measured_rps)
+                or not math.isfinite(speed_mps)):
+            return
+        self.per_metre += (measured_rps - wanted_rps) / speed_mps * dt / self.time_constant
+        self.per_metre = max(-self.limit, min(self.limit, self.per_metre))
+
+    def correct(self, wanted_rps, speed_mps):
+        return wanted_rps - self.per_metre * speed_mps
 
 
 class RoadFrame:

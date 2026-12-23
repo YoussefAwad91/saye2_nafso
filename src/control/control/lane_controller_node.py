@@ -13,7 +13,7 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, Int8
 
 from control.mission_logic import nearest_lane_estimate
-from control.road_frame import RoadFrame
+from control.road_frame import RoadFrame, TurnTrim
 from control.trajectory import (
     lane_change_settled,
     lane_change_heading_gain,
@@ -99,6 +99,8 @@ class LaneControllerNode(Node):
         self.lookahead = float(self.get_parameter('camera_lookahead_m').value)
         self._validate_parameters(control_rate)
         self.road = RoadFrame(self.lane_width, self.lookahead)
+        self.trim = TurnTrim()
+        self.wanted_turn = None
         self.control_period = 1.0 / control_rate
 
         self.mission_stop = True
@@ -435,8 +437,15 @@ class LaneControllerNode(Node):
         self.lane_change_active_publisher.publish(message)
 
     def _limit_angular_speed(self, angular_speed):
+        # Learn only while driving: after a stop the last command was zero.
+        moving = self.odometry.twist.twist
+        if self.last_angular_speed and self.wanted_turn is not None:
+            self.trim.learn(self.wanted_turn, moving.angular.z,
+                            moving.linear.x, self.control_period)
+        self.wanted_turn = max(-self.max_angular_speed,
+                               min(self.max_angular_speed, angular_speed))
         self.last_angular_speed = rate_limited_angular_speed(
-            angular_speed,
+            self.trim.correct(self.wanted_turn, self.cruise_speed),
             self.last_angular_speed,
             self.max_angular_speed,
             self.max_angular_acceleration,

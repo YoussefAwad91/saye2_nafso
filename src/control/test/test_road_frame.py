@@ -2,7 +2,7 @@
 
 import math
 
-from control.road_frame import RoadFrame
+from control.road_frame import RoadFrame, TurnTrim
 import pytest
 
 
@@ -60,3 +60,14 @@ def test_changing_lane_moves_the_aim_one_width():
     assert road.errors(0.1, 0.0, 0.0)[0] == pytest.approx(0.4, abs=1e-6)
     road.change_lane(-1)
     assert road.errors(0.1, 0.0, 0.0)[0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_the_pull_of_unequal_motors_is_learned_and_cancelled():
+    trim = TurnTrim()
+    pull, speed, measured = 0.8, 0.25, 0.0
+    for _ in range(200):
+        measured = trim.correct(0.1, speed) + pull * speed
+        trim.learn(0.1, measured, speed, 0.05)
+    assert measured == pytest.approx(0.1, abs=0.001)
+    trim.learn(0.1, 0.0, 0.0, 0.05)      # standing still teaches nothing
+    assert trim.per_metre == pytest.approx(pull, abs=0.01)

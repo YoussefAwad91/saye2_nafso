@@ -91,6 +91,8 @@ def opened(hold):
     assert run.clock.asked == ['multi_step: 200, pause: true'] and run.state == 'opening'
     node.truth.append(0)
     run.step(3.)
+    assert run.state == 'opening'      # Gazebo may still be showing the short look, and it pauses when that ends
+    run.step(3.6)
     return node, run
 
 
@@ -110,6 +112,19 @@ def test_the_car_stands_still_until_start_and_can_stop_and_continue():
 
 def test_a_batch_run_starts_by_itself():
     assert opened(hold=False)[1].state == 'driving'
+
+
+def test_a_start_that_moves_nothing_is_asked_again():
+    node, run = opened(hold=False)
+    assert run.clock.asked.count('pause: false') == 1
+    run.step(5.)
+    assert run.clock.asked.count('pause: false') == 1
+    run.step(7.)
+    assert run.clock.asked.count('pause: false') == 2
+    node.truth.append(0)
+    run.step(8.)
+    run.step(20.)                    # paused in Gazebo later on: that is left alone
+    assert run.clock.asked.count('pause: false') == 2
 
 
 def test_play_and_pause_pressed_in_gazebo_are_noticed():

@@ -116,10 +116,12 @@ class Run:
     DRIVING_LIMIT_S=240.
     GAP_S=3.              # no new pose for this long while driving: time was stopped somewhere else
     SETTLE_S=2.           # poses may still arrive this long after time stops
+    STEP_DONE_S=.5        # no new pose for this long: the short look has ended. A start before that is undone by its pause
+    START_AGAIN_S=3.      # nothing moved this long after a start: ask again
 
     def __init__(self,node,clock,hold,now):
         self.node,self.clock,self.hold=node,clock,hold
-        self.stops=0; self.driven=0.; self.last=self.begun=self.seen_at=now; self.looked=self.opened=None; self.seen=0
+        self.stops=0; self.driven=0.; self.last=self.begun=self.seen_at=now; self.looked=self.opened=None; self.seen=0; self.seen_at_start=-1
         self.change('opening',now)
 
     def change(self,state,now):
@@ -147,6 +149,8 @@ class Run:
             if busy or not set(self.node.param_clients)<=set(self.node.resolved):
                 return None
             if self.node.truth:
+                if now-self.seen_at<self.STEP_DONE_S:
+                    return None
                 self.opened=now-self.begun; self.change('ready',now)
                 if not self.hold:
                     self.start(now)
@@ -155,6 +159,8 @@ class Run:
                 self.clock.ask(f'multi_step: {self.STILL_MS}, pause: true')
         elif self.state=='driving':
             self.driven+=passed
+            if self.seen==self.seen_at_start and not busy and now-self.asked>self.START_AGAIN_S:
+                self.clock.ask('pause: false'); self.asked=now
             if 'stop' in words:
                 self.clock.ask('pause: true'); self.stops+=1; self.change('stopped',now)
             elif self.driven>self.DRIVING_LIMIT_S:
@@ -162,11 +168,11 @@ class Run:
         elif 'start' in words:
             self.start(now)
         elif moved and now-self.since>self.SETTLE_S:   # the play button in Gazebo
-            self.seen_at=now; self.change('driving',now)
+            self.seen_at=now; self.seen_at_start=-1; self.change('driving',now)
         return None
 
     def start(self,now):
-        self.clock.ask('pause: false'); self.seen_at=now; self.change('driving',now)
+        self.clock.ask('pause: false'); self.seen_at=self.asked=now; self.seen_at_start=self.seen; self.change('driving',now)
 
 
 def typed_words():

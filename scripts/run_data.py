@@ -5,6 +5,7 @@ Scoring only: this file reads the true position. Nothing here publishes to the r
 import json
 import math
 from pathlib import Path
+import time
 
 import numpy as np
 import yaml
@@ -31,6 +32,19 @@ def _stamp(message):
 
 def _yaw(q):
     return math.atan2(2 * (q['w'] * q['z'] + q['x'] * q['y']), 1 - 2 * (q['y'] ** 2 + q['z'] ** 2))
+
+
+def _read_from(path, offset, limit=None):
+    """The bytes after offset. A Windows drive seen from Linux sometimes refuses one read, so try again before giving up."""
+    for attempt in range(6):
+        try:
+            with path.open('rb') as f:
+                f.seek(offset)
+                return f.read(limit) if limit else f.read()
+        except OSError:
+            if attempt == 5:
+                raise
+            time.sleep(.1)
 
 
 class RunData:
@@ -101,9 +115,7 @@ class RunData:
         path = Path(path)
         if not path.exists():
             return 0
-        with path.open('rb') as f:
-            f.seek(self._offset)
-            block = f.read(limit) if limit else f.read()
+        block = _read_from(path, self._offset, limit)
         self._offset += len(block)
         lines = (self._tail + block).split(b'\n')
         self._tail = lines.pop()
@@ -118,9 +130,7 @@ class RunData:
         path = Path(path)
         if self.gave_up or not path.exists():
             return
-        with path.open('rb') as f:
-            f.seek(self._log_offset)
-            lines, end, _ = f.read().rpartition(b'\n')
+        lines, end, _ = _read_from(path, self._log_offset).rpartition(b'\n')
         self._log_offset += len(lines) + len(end)
         self.gave_up = b'Lane change failed to settle' in lines
         blocked, free = lines.rfind(b'no confident adjacent lane'), lines.rfind(b'Switching target to')

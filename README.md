@@ -18,7 +18,7 @@ Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. There
 bash start.sh
 ```
 
-Either one builds the workspace and opens the simulator, the car's camera and the settings window. **The car stands still until you press Start car.**
+Either one builds the workspace and opens the settings window, RViz with the car's camera picture, and Gazebo. **The car stands still until you press Start car.**
 
 1. Pick the task and how hard the run should be: **Clean**, **Normal** or **Harsh**.
 2. Change any setting you like. Each one says what a higher or lower value does, and refuses values that make no sense.
@@ -26,11 +26,13 @@ Either one builds the workspace and opens the simulator, the car's camera and th
 4. **Stop car** freezes the car where it is and **Continue** lets it go on. **End run** closes the simulator and shows what was recorded.
 5. Read the result and the plots when the run ends. Closing the window closes everything.
 
+**Show RViz and Gazebo** swaps to the half-and-half view: RViz with the camera on the left, Gazebo on the right, and a strip below with **Back to the settings**, Start car and Stop car. Alt+Tab works too. The button is grey until both have opened. This placing needs X11, which WSL has.
+
 **Hide settings** gives the run the whole window. The car's buttons stay below it.
 
 If the car stops itself, the top line says why. Red is a safety stop: the car won't restart, so end the run. Amber is a wait: the car goes on by itself once it has the missing reading, lane or way round the box.
 
-A run you stopped on the way is kept, but it never counts as a pass. The window does not open RViz, because RViz crashes while closing and that would fail the run.
+A run you stopped on the way is kept, but it never counts as a pass. RViz can hang while closing, so the window runs it beside the simulation and ends it directly. It never counts in the result.
 
 The window never edits a source file. Each run gets its own folder in `results/` with the settings it used, and after the run the window checks that the car's programs really received them.
 

@@ -277,7 +277,7 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--extra-params',type=Path)
     parser.add_argument('--fail-fast',action='store_true')
-    parser.add_argument('--viewers',action='store_true',help='open Gazebo and the camera view')
+    parser.add_argument('--viewers',action='store_true',help='open Gazebo and RViz with the camera picture')
     parser.add_argument('--floor',choices=['plain','corridor'],default='plain',help='plain grey floor, or the real corridor')
     parser.add_argument('--hold',action='store_true',help='open with the car standing still and wait for start, stop or end on standard input')
     parser.add_argument('--sim-timeout',type=float,default=120.)
@@ -289,11 +289,18 @@ def main():
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     with (args.output/(name+'-samples.jsonl')).open('w') as samples, (args.output/(name+'-launch.log')).open('w') as log:
         node=Capture(samples,args.output,args.noisy=='harsh')
-        command=['ros2','launch','gazebo','sim.launch.py',f'task:={args.task}',f'headless:={str(not args.viewers).lower()}',f'noisy:={args.noisy}',f'seed:={args.seed}',f'floor:={args.floor}','paused:=true','rviz:=false']   # RViz crashes while closing
+        command=['ros2','launch','gazebo','sim.launch.py',f'task:={args.task}',f'headless:={str(not args.viewers).lower()}',f'noisy:={args.noisy}',f'seed:={args.seed}',f'floor:={args.floor}','paused:=true','rviz:=false','camera:=false']
         if args.extra_params:
             command += [f'extra_params:={args.extra_params.resolve()}']
             (args.output/'effective-extra-params.yaml').write_text(args.extra_params.read_text())
         process=subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+        # RViz can hang or crash while closing. It only watches, so it runs beside the simulation and never counts in the result.
+        rviz=None
+        if args.viewers:
+            # In WSL, draw RViz on the graphics card; on the processor it slows the car's camera down.
+            drawing=dict(GALLIUM_DRIVER='d3d12') if Path('/dev/dxg').exists() else {}
+            rviz=subprocess.Popen(['rviz2','-d',str(Path(__file__).resolve().parents[1]/'src/description/rviz/robot.rviz'),'--ros-args','-p','use_sim_time:=true'],
+                env={**drawing,**os.environ},stdin=subprocess.DEVNULL,stdout=(args.output/'rviz.log').open('w'),stderr=subprocess.STDOUT,start_new_session=True)
         run=Run(node,Clock(log),args.hold,time.monotonic())
         try:
             while True:
@@ -314,6 +321,8 @@ def main():
         except (KeyboardInterrupt,ExternalShutdownException):
             reason='interrupted'
         finally:
+            if rviz and rviz.poll() is None:
+                rviz.kill(); rviz.wait()
             if process.poll() is None:
                 os.kill(process.pid,signal.SIGINT)
                 try: process.wait(timeout=12)

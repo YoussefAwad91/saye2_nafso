@@ -28,6 +28,7 @@ import run_plots as plots
 import run_settings
 from run_control import close_run, other_simulators
 from run_data import ROOT, RunData, robot_config, table
+from view_layout import Screen
 
 RESULTS = ROOT / 'results'
 SETS = RESULTS / 'saved settings'
@@ -256,9 +257,49 @@ class Live(Canvas):
         self.draw_idle()
 
 
+TITLE, EDGE = 27, 6      # the title line and the edge around a window, in pixels
+
+
+class ViewBar(W.QWidget):
+    """The strip under RViz and Gazebo in the half-and-half view: the way back, and the car's two main buttons."""
+
+    HEIGHT = 80
+
+    def __init__(self, window):
+        super().__init__(None, QtCore.Qt.Window | QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
+        self.setWindowTitle('Back to the settings')
+        self.setStyleSheet(STYLE)
+        self.window_ = window
+        line = W.QHBoxLayout(self)
+        line.setContentsMargins(12, 8, 12, 8)
+        self.back = W.QPushButton('◂  Back to the settings', objectName='start', clicked=window.show_settings)
+        self.start = W.QPushButton('Start car', objectName='stop', clicked=window.start)
+        self.stop = W.QPushButton('Stop car', objectName='stop', clicked=window.stop)
+        self.words = W.QLabel()
+        line.addWidget(self.back)
+        line.addWidget(self.words, 1)
+        line.addWidget(self.start)
+        line.addWidget(self.stop)
+
+    def follow(self):
+        """Say and allow the same as the settings window."""
+        window = self.window_
+        for mine, its in ((self.start, window.start_button), (self.stop, window.stop_button)):
+            mine.setText(its.text())
+            mine.setEnabled(its.isEnabled())
+        self.words.setText(window.status.text())
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.window_.show_settings()
+
+
 class Window(W.QMainWindow):
     def __init__(self):
         super().__init__()
+        self.half_since = 0         # when the half-and-half view was last asked for
+        self.screen_, self.bar = Screen(), ViewBar(self)
+        self.placed = False         # RViz and Gazebo stand in their halves
         self.setWindowTitle('Autonomous car simulation')
         self.setStyleSheet(STYLE)
         self.cfg = robot_config()
@@ -268,6 +309,8 @@ class Window(W.QMainWindow):
         self.start_when_ready = False
         self.next = None            # what to do once the open simulator has closed
         self.tab, self.result = {}, None
+        self.tick_count = 0
+        self.room = QtCore.QRect(0, 0, 1700, 1000)      # measured once the window fills the screen
         body = W.QWidget()
         self.setCentralWidget(body)
         row = W.QHBoxLayout(body)
@@ -318,7 +361,7 @@ class Window(W.QMainWindow):
             row.edited.connect(self._show_changes)
         for row in self._group('Main'):
             column.addWidget(row)
-        self.viewers = W.QCheckBox('Show the 3D view and the car camera', checked=True)
+        self.viewers = W.QCheckBox('Open RViz (with the camera) and Gazebo', checked=True)
         column.addWidget(self.viewers)
         column.addSpacing(8)
         self.more_button = W.QPushButton('▸  More settings', objectName='more', checkable=True, toggled=self._show_more)
@@ -392,6 +435,8 @@ class Window(W.QMainWindow):
         self.panel_button.setStyleSheet('QPushButton:checked { background: #e4e0d6; color: #26241f; font-weight: normal; }')
         line = W.QHBoxLayout()
         line.addWidget(self.status, 1)
+        self.views_button = W.QPushButton('Show RViz and Gazebo', clicked=self.show_views, enabled=False)
+        line.addWidget(self.views_button, 0, QtCore.Qt.AlignTop)
         line.addWidget(self.panel_button, 0, QtCore.Qt.AlignTop)
         side.addLayout(line)
         self.tabs = W.QTabWidget()
@@ -431,6 +476,67 @@ class Window(W.QMainWindow):
         self.tabs.addTab(self._noise_table(), 'Noise levels')
         self.tabs.setTabVisible(2, False)
         return side
+
+    # ---- the two views
+    def _viewer_windows(self):
+        """[RViz, Gazebo], each None while it is not open."""
+        if not (self.process and self.opened and self.opened['viewers']):
+            return [None, None]
+        found = self.screen_.windows()
+        return [next((ids[0] for name, ids in found.items() if word in name), None) for word in ('rviz', 'gz')]
+
+    def _place_views(self, front=False):
+        """RViz on the left half, Gazebo on the right half, a strip for the buttons below them."""
+        room = self.room
+        width, height = room.width() // 2, room.height() - ViewBar.HEIGHT - TITLE - EDGE
+        windows = self._viewer_windows()
+        for i, window in enumerate(windows):
+            if window:
+                self.screen_.place(window, room.x() + i * width, room.y(), width - 2 * EDGE, height, front)
+        self.bar.setGeometry(room.x(), room.y() + room.height() - ViewBar.HEIGHT, room.width(), ViewBar.HEIGHT)
+        return all(windows)
+
+    def show_views(self):
+        """Half and half: RViz and Gazebo side by side, in front of the settings. 'Back' or Alt+Tab returns."""
+        self.bar.follow()
+        self._place_views(front=True)
+        self.bar.show()
+        self.half_since = time.monotonic()
+        # A repeated position is ignored, so once the strip is on the screen move it a little and then into place.
+        QtCore.QTimer.singleShot(300, lambda: self.bar.move(self.bar.x(), self.bar.y() - 2))
+        QtCore.QTimer.singleShot(500, self._place_views)
+
+    def show_settings(self):
+        """The settings window over the whole screen. A window comes to the front only when it is newly shown."""
+        self.bar.hide()
+        self.hide()
+        self.showMaximized()
+        self.raise_()
+        self.activateWindow()
+
+    def enterEvent(self, event):
+        """The mouse can reach this window in the half-and-half view only after Alt+Tab, so put the strip away then."""
+        QtCore.QTimer.singleShot(400, self._back_by_mouse)
+        super().enterEvent(event)
+
+    def _back_by_mouse(self):
+        if self.bar.isVisible() and self.underMouse() and time.monotonic() - self.half_since > 1.5:
+            self.bar.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isMaximized():
+            self.room = QtCore.QRect(0, 0, self.width() + 2 * EDGE, self.height() + TITLE + EDGE)
+
+    def _follow_views(self):
+        """Put RViz and Gazebo in their halves once both have opened, then come back in front of them."""
+        if self.process and self.opened['viewers'] and not self.placed and self.tick_count % 4 == 0 and all(self._viewer_windows()):
+            self.placed = self._place_views()
+            if not self.bar.isVisible():
+                self.show_settings()
+        self.views_button.setEnabled(self.process is not None and self.placed)
+        if self.bar.isVisible():
+            self.bar.follow()
 
     # ---- settings
     @property
@@ -622,6 +728,8 @@ class Window(W.QMainWindow):
             self.status.setText('Opening the simulator again with your settings' if then else 'Closing the simulator')
 
     def tick(self):
+        self.tick_count += 1
+        self._follow_views()
         if self.replay is not None:
             self._replay_tick()
         elif self.process:
@@ -661,7 +769,9 @@ class Window(W.QMainWindow):
         self.run.read_new(self.samples)
         state, then, asked = self.run.state, self.next, self.stopping_since is not None
         self.process = self.next = self.stopping_since = None
-        self.start_when_ready = False
+        self.start_when_ready = self.placed = False
+        if self.bar.isVisible():
+            self.show_settings()
         folder = self.samples.parent
         if state in ('driving', 'stopped') and self.run.truth:
             self.load(self.samples)
@@ -676,6 +786,7 @@ class Window(W.QMainWindow):
             then()
 
     def closeEvent(self, event):
+        self.bar.hide()
         if self.process:
             self.tell('end')
             try:
@@ -812,12 +923,14 @@ def main():
     parser.add_argument('--open', type=Path, help='open a finished run folder or samples file')
     parser.add_argument('--picture', type=Path, help='save pictures of the window here and close (for checking)')
     args = parser.parse_args()
+    if os.environ.get('DISPLAY'):
+        os.environ.setdefault('QT_QPA_PLATFORM', 'xcb')      # only X11 windows can be put in place; RViz and Gazebo inherit this
     app = W.QApplication(sys.argv[:1])
     signal.signal(signal.SIGINT, lambda *_: window.close())
     window = Window()
     room = app.primaryScreen().availableGeometry()
     window.resize(min(1720, room.width() - 40), min(980, room.height() - 60))
-    window.show()
+    window.show() if args.picture else window.showMaximized()
     if args.open:
         window.load(plots.find_samples(args.open))
     elif not args.picture:

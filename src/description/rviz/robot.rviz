@@ -1,3 +1,6 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
 Visualization Manager:
   Class: ""
   Displays:
@@ -54,7 +57,7 @@ Visualization Manager:
       Color: 255; 85; 0
   Global Options:
     Fixed Frame: odom
-    Frame Rate: 30
+    Frame Rate: 10
   Name: root
   Tools:
     - Class: rviz_default_plugins/Interact
@@ -84,3 +87,15 @@ Visualization Manager:
         X: 0.0
         Y: 0.0
         Z: 0.0
+Window Geometry:
+  Camera:
+    collapsed: false
+  Displays:
+    collapsed: true
+  Hide Left Dock: true
+  Hide Right Dock: false
+  Width: 1268
+  Height: 1390
+  X: 0
+  Y: 0
+  QMainWindow State: 000000ff00000000fd00000002000000000000003e00000540fc0200000001fb000000100044006900730070006c006100790073000000002e000005400000001700ffffff00000002000004f4000002f8fc0100000001fb0000000c00430061006d0065007200610100000000000004f40000003e00ffffff000004f40000025f00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000

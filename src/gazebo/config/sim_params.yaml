@@ -38,15 +38,16 @@ lane_controller_node:
     lane_change_approach_length_m: 0.75         # Distance over which the curve reaches obstacle clearance.
     obstacle_pass_distance_m: 1.5              # Distance at which settling into the destination lane begins.
     obstacle_clearance_shift_m: 0.32           # Lateral displacement maintained beside an obstacle.
-    lateral_gain: 2.5                          # Lane-follow correction gain for lateral offset.
-    heading_gain: 1.5                          # Lane-follow correction gain for heading error.
+    lateral_gain: 5.0                          # Lane-follow correction gain for lateral offset.
+    heading_gain: 4.0                          # Lane-follow correction gain for heading error.
     lane_change_heading_gain: 8.0              # Heading gain while approaching/passing an obstacle.
-    lane_change_settle_heading_gain: 2.5        # Heading gain while returning to the destination lane.
-    max_angular_speed_rps: 0.30                # Absolute angular-speed limit for all control modes.
-    max_lane_follow_angular_speed_rps: 0.15     # Tighter angular-speed limit during normal lane following.
-    max_angular_acceleration_rps2: 0.8          # Maximum change in angular speed per second.
+    lane_change_settle_heading_gain: 6.0        # Heading gain while returning to the destination lane.
+    max_angular_speed_rps: 0.60                # Absolute angular-speed limit for all control modes.
+    max_lane_follow_angular_speed_rps: 0.30     # Tighter angular-speed limit during normal lane following.
+    max_angular_acceleration_rps2: 3.0          # Maximum change in angular speed per second.
     min_lane_speed_ratio: 0.8                   # Minimum speed fraction near a lane boundary.
     min_adjacent_confidence: 0.1                # Minimum detector confidence accepted for an adjacent lane.
+    camera_lookahead_m: 0.54                    # Ground distance from the axle to where the camera reads the lane offset.
     control_rate_hz: 20.0                       # Lane-controller update frequency.
 
 mission_manager_node:

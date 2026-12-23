@@ -1,48 +1,51 @@
 task,noise,camera_blur_px,position_from,seed,passed,why,counted,back_of_car_past_line_cm,gap_to_outer_tape_cm,closest_gap_to_box_cm,lane_centre_error_cm,position_error_cm,truth_inside_2_sigma_percent
-1,New noise,1,filter,21,no,a program reported an error; a program crashed or did not close at the end,"no, repeated below: the simulator did not close",67.44,6.91,,1.36,5.84,14.76
-1,New noise,1,filter,21,yes,,yes,66.02,6.87,,1.36,6.17,12.21
-1,New noise,1,filter,22,yes,,yes,61.61,6.97,,1.31,3.99,18.61
-1,New noise,1,filter,23,yes,,yes,51.81,5.96,,2.26,8.8,53.63
-1,New noise,1,filter,24,yes,,yes,43.05,6.92,,1.35,8.34,4.45
-1,New noise,1,filter,25,yes,,yes,67.25,5.16,,3.02,8.14,6.44
-1,New noise,1,wheels only,21,no,a program reported an error; a program crashed or did not close at the end,"no, repeated below: the simulator did not close",86.16,6.91,,1.36,83.56,11.34
-1,New noise,1,wheels only,21,yes,,yes,86.36,6.91,,1.36,83.39,10.91
-1,New noise,1,wheels only,22,yes,,yes,77.0,6.97,,1.31,69.44,17.16
-1,New noise,1,wheels only,23,yes,,yes,60.89,5.97,,2.25,51.9,29.04
-1,New noise,1,wheels only,24,yes,,yes,67.97,6.92,,1.36,91.82,3.73
-1,New noise,1,wheels only,25,yes,,yes,84.29,5.15,,3.03,73.19,6.09
-1,Normal,,filter,21,yes,,yes,53.44,8.33,,0.01,1.05,100.0
-1,Normal,,filter,22,yes,,yes,56.07,8.33,,0.01,1.3,100.0
-1,Normal,,filter,23,yes,,yes,55.37,8.28,,0.01,2.57,100.0
-1,Normal,,filter,24,yes,,yes,56.88,8.31,,0.01,2.38,100.0
-1,Normal,,filter,25,yes,,yes,56.48,8.33,,0.01,0.73,100.0
-1,Normal,,wheels only,21,yes,,yes,118.87,8.33,,0.01,155.34,12.26
-1,Normal,,wheels only,22,yes,,yes,121.15,8.33,,0.01,154.46,14.22
-1,Normal,,wheels only,23,yes,,yes,120.35,8.28,,0.01,155.67,13.91
-1,Normal,,wheels only,24,yes,,yes,121.75,8.3,,0.01,154.48,14.93
-1,Normal,,wheels only,25,yes,,yes,122.0,8.3,,0.01,153.84,13.69
-2,New noise,0.5,filter,21,no,the car came too close to the outer tape to be sure it did not cross,yes,66.85,0.08,10.43,1.75,6.35,11.5
-2,New noise,0.5,filter,22,yes,,yes,60.78,4.32,8.64,0.94,3.86,18.9
-2,New noise,0.5,filter,23,yes,,yes,56.83,4.67,7.82,2.13,8.27,51.36
-2,New noise,0.5,filter,24,yes,,yes,45.09,4.38,8.56,1.7,7.9,3.93
-2,New noise,0.5,filter,25,yes,,yes,67.95,2.0,5.65,3.2,7.76,6.25
-2,New noise,0.5,wheels only,21,no,the car crossed the outer tape,yes,80.97,-17.69,16.45,7.96,83.34,13.32
-2,New noise,0.5,wheels only,22,no,the car crossed the outer tape,yes,65.27,-6.37,10.11,4.23,70.21,46.17
-2,New noise,0.5,wheels only,23,no,the car crossed the outer tape,yes,61.92,-6.18,11.04,4.34,53.73,24.64
-2,New noise,0.5,wheels only,24,no,the car crossed the outer tape,yes,69.48,-5.15,9.74,3.83,94.81,4.11
-2,New noise,0.5,wheels only,25,no,the car crossed the outer tape,yes,74.7,-11.86,7.55,6.78,71.18,5.97
-2,New noise,1,filter,21,no,the run was stopped or ran out of time; the back of the car stopped before the 10 m line; the car did not stay past the 10 m line; the lane changes were not both completed; the car never declared the run finished,yes,-745.01,6.92,108.74,1.39,1.9,66.95
-2,New noise,1,filter,22,no,the run was stopped or ran out of time; the back of the car stopped before the 10 m line; the car did not stay past the 10 m line; the lane changes were not both completed; the car never declared the run finished,yes,-743.1,6.98,106.82,1.33,1.15,94.79
-2,New noise,1,filter,23,no,the run was stopped or ran out of time; the back of the car stopped before the 10 m line; the car did not stay past the 10 m line; the lane changes were not both completed; the car never declared the run finished,yes,-744.31,8.32,108.03,2.31,0.91,100.0
-2,New noise,1,filter,24,no,the run was stopped or ran out of time; the back of the car stopped before the 10 m line; the car did not stay past the 10 m line; the lane changes were not both completed; the car never declared the run finished,yes,-744.8,8.33,108.54,1.39,3.08,2.56
-2,New noise,1,filter,25,no,the run was stopped or ran out of time; the back of the car stopped before the 10 m line; the car did not stay past the 10 m line; the lane changes were not both completed; the car never declared the run finished,yes,-748.43,5.19,112.15,3.08,2.57,32.24
-2,Normal,,filter,21,yes,,yes,55.34,5.38,11.36,0.25,0.92,100.0
-2,Normal,,filter,22,yes,,yes,54.08,5.67,11.04,0.35,1.71,100.0
-2,Normal,,filter,23,yes,,yes,56.28,5.36,9.85,0.37,2.61,100.0
-2,Normal,,filter,24,yes,,yes,55.14,5.52,11.25,0.26,1.78,100.0
-2,Normal,,filter,25,yes,,yes,56.71,5.79,8.36,0.36,0.81,100.0
-2,Normal,,wheels only,21,no,the car crossed the outer tape,yes,127.22,-15.81,9.76,7.34,158.28,12.35
-2,Normal,,wheels only,22,no,the car crossed the outer tape,yes,131.55,-15.75,10.83,7.51,163.07,14.64
-2,Normal,,wheels only,23,no,the car crossed the outer tape,yes,130.01,-15.37,11.81,7.15,159.3,13.16
-2,Normal,,wheels only,24,no,the car crossed the outer tape,yes,130.69,-15.24,10.89,7.11,160.05,14.16
-2,Normal,,wheels only,25,no,the car crossed the outer tape,yes,131.7,-17.07,10.95,8.16,162.03,13.36
+1,Normal,,filter,21,yes,,yes,55.32,8.33,,0.0,1.19,100.0
+1,Normal,,filter,22,yes,,yes,55.39,8.3,,0.01,0.76,100.0
+1,Normal,,filter,23,yes,,yes,55.64,8.33,,0.01,2.59,100.0
+1,Normal,,filter,24,yes,,yes,55.37,8.33,,0.01,2.12,100.0
+1,Normal,,filter,25,yes,,yes,55.81,8.33,,0.01,0.16,100.0
+1,Normal,,wheels only,21,yes,,yes,123.49,7.49,,0.5,155.92,14.1
+1,Normal,,wheels only,22,yes,,yes,123.56,7.65,,0.43,155.87,14.45
+1,Normal,,wheels only,23,yes,,yes,123.65,7.5,,0.55,155.87,14.19
+1,Normal,,wheels only,24,yes,,yes,124.2,7.55,,0.48,156.11,13.84
+1,Normal,,wheels only,25,yes,,yes,122.88,7.74,,0.4,155.67,14.24
+1,New noise,1,filter,21,yes,,yes,69.44,6.89,,1.38,6.87,7.49
+1,New noise,1,filter,22,yes,,yes,63.42,6.9,,1.37,3.72,18.02
+1,New noise,1,filter,23,yes,,yes,54.71,5.68,,2.51,7.82,67.57
+1,New noise,1,filter,24,yes,,yes,42.83,6.8,,1.46,7.76,3.91
+1,New noise,1,filter,25,yes,,yes,70.23,4.68,,3.47,8.61,6.12
+1,New noise,1,wheels only,21,yes,,yes,89.09,6.72,,1.36,84.91,7.17
+1,New noise,1,wheels only,22,yes,,yes,77.9,6.52,,1.42,68.73,16.63
+1,New noise,1,wheels only,23,yes,,yes,63.04,5.12,,2.71,49.86,35.69
+1,New noise,1,wheels only,24,yes,,yes,67.93,6.41,,1.57,91.19,3.86
+1,New noise,1,wheels only,25,yes,,yes,82.24,4.07,,3.83,70.18,6.04
+1,Harsh,,filter,21,yes,,yes,25.11,5.67,,0.69,18.34,1.63
+1,Harsh,,filter,22,yes,,yes,19.13,5.78,,0.89,21.15,4.81
+1,Harsh,,filter,23,yes,,yes,14.68,4.77,,0.78,21.98,1.82
+1,Harsh,,filter,24,yes,,yes,17.63,5.64,,0.89,22.39,1.61
+1,Harsh,,filter,25,yes,,yes,16.42,5.64,,0.7,21.94,3.99
+2,Normal,,filter,21,yes,,yes,53.9,6.01,10.8,0.1,1.23,100.0
+2,Normal,,filter,22,yes,,yes,54.28,5.99,10.89,0.1,0.65,100.0
+2,Normal,,filter,23,yes,,yes,58.74,6.01,10.84,0.1,2.35,100.0
+2,Normal,,filter,24,yes,,yes,54.33,6.0,10.89,0.1,2.55,100.0
+2,Normal,,filter,25,yes,,yes,53.85,6.01,10.89,0.1,0.17,100.0
+2,Normal,,wheels only,21,yes,,yes,122.13,5.62,9.93,0.29,152.19,13.97
+2,Normal,,wheels only,22,yes,,yes,125.32,5.63,10.27,0.4,155.5,13.91
+2,Normal,,wheels only,23,yes,,yes,128.38,5.38,9.71,0.44,158.24,13.91
+2,Normal,,wheels only,24,yes,,yes,126.63,5.27,9.83,0.4,156.98,13.7
+2,Normal,,wheels only,25,yes,,yes,129.37,5.56,10.19,0.37,157.95,13.77
+2,New noise,1,filter,21,yes,,yes,66.8,4.74,9.67,1.29,7.09,7.35
+2,New noise,1,filter,22,yes,,yes,62.77,4.87,9.49,1.26,4.11,18.03
+2,New noise,1,filter,23,yes,,yes,53.88,4.66,6.77,2.22,8.02,95.05
+2,New noise,1,filter,24,yes,,yes,42.35,4.94,9.2,1.33,7.56,3.87
+2,New noise,1,filter,25,yes,,yes,69.61,4.51,4.39,2.53,8.93,5.84
+2,New noise,1,wheels only,21,yes,,yes,83.63,4.52,9.88,1.31,83.23,7.29
+2,New noise,1,wheels only,22,yes,,yes,68.27,4.66,9.16,1.37,68.03,41.55
+2,New noise,1,wheels only,23,yes,,yes,60.62,4.31,6.93,2.43,48.11,24.13
+2,New noise,1,wheels only,24,yes,,yes,66.2,4.65,0.61,1.49,92.63,3.68
+2,New noise,1,wheels only,25,yes,,yes,76.94,4.23,2.42,2.69,73.45,5.47
+2,Harsh,,filter,21,yes,,yes,24.7,2.24,4.2,0.84,18.14,1.53
+2,Harsh,,filter,22,yes,,yes,20.05,0.52,3.74,1.0,20.64,4.59
+2,Harsh,,filter,23,yes,,yes,16.14,3.08,5.78,0.87,22.38,1.74
+2,Harsh,,filter,24,yes,,yes,18.08,3.33,4.36,1.28,22.58,1.56
+2,Harsh,,filter,25,yes,,yes,17.37,3.22,3.66,0.84,21.26,3.72

@@ -45,7 +45,7 @@ class HarshTransport(Node):
             self.resume_after = now
             self.command_pub.publish(msg)
             return
-        if self.stopped or stamp <= self.resume_after or (not 0 <= now - stamp <= 0.4):
+        if self.stopped or stamp <= self.resume_after or (not -0.05 <= now - stamp <= 0.4):
             return
         due = now + delay(self.seed, self.index)
         self.index += 1

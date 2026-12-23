@@ -54,6 +54,8 @@ def launch_setup(context, *args, **kwargs):
     world_file, x, y, yaw = TASKS[task]
 
     gz_share = get_package_share_directory('gazebo')
+    # Room for whole camera pictures between the programs; without it many are lost on the way.
+    os.environ.setdefault('FASTRTPS_DEFAULT_PROFILES_FILE', os.path.join(gz_share, 'config', 'fastdds.xml'))
     desc_share = get_package_share_directory('description')
 
     world = os.path.join(gz_share, 'worlds', world_file)

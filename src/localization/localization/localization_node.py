@@ -58,7 +58,7 @@ class LocalizationNode(Node):
             self.reset()
         self.last_clock = now
         t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
-        if 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+        if -.05 <= now-t <= self.cfg['sensor_timeout_sec']:
             heapq.heappush(self.pending, (t, next(self.sequence), stream, msg))
 
     def accept(self, msg, stream):
@@ -67,7 +67,7 @@ class LocalizationNode(Node):
             self.reset()
         self.last_clock = now
         t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
-        if not 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+        if not -.05 <= now-t <= self.cfg['sensor_timeout_sec']:
             return None
         if self.last[stream] is not None and t <= self.last[stream]:
             return None
@@ -119,7 +119,7 @@ class LocalizationNode(Node):
                 return
             t = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
             now = self.get_clock().now().nanoseconds*1e-9
-            if not 0 <= now-t <= self.cfg['sensor_timeout_sec']:
+            if not -.05 <= now-t <= self.cfg['sensor_timeout_sec']:
                 return
             if self.calibration_stamp is not None and t <= self.calibration_stamp:
                 return

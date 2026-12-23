@@ -240,8 +240,8 @@ class LaneControllerNode(Node):
 
         now = self.get_clock().now().nanoseconds * 1e-9
         stamp = self.odometry.header.stamp
-        if (self.lane_stamp is None or not 0 <= now - self.lane_stamp <= .5
-                or not 0 <= now - (stamp.sec + stamp.nanosec * 1e-9) <= .3):
+        if (self.lane_stamp is None or not -.05 <= now - self.lane_stamp <= .5
+                or not -.05 <= now - (stamp.sec + stamp.nanosec * 1e-9) <= .3):
             return
         pose = self.odometry.pose.pose
         yaw = self._yaw_from_quaternion(pose.orientation)
@@ -277,9 +277,9 @@ class LaneControllerNode(Node):
         now = self.get_clock().now().nanoseconds * 1e-9
         odom_stamp = None if self.odometry is None else (self.odometry.header.stamp.sec + self.odometry.header.stamp.nanosec * 1e-9)
         if (self.mission_stop or self.failed or self.stop_stamp is None
-                or not 0 <= now - self.stop_stamp <= .5
-                or odom_stamp is None or not 0 <= now - odom_stamp <= .3
-                or self.lane_stamp is None or not 0 <= now - self.lane_stamp <= .5):
+                or not -.05 <= now - self.stop_stamp <= .5
+                or odom_stamp is None or not -.05 <= now - odom_stamp <= .3
+                or self.lane_stamp is None or not -.05 <= now - self.lane_stamp <= .5):
             self.publisher.publish(command)
             self.last_angular_speed = 0.0
             return

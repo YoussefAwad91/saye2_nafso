@@ -53,7 +53,7 @@ class MissionManagerNode(Node):
         self.lane_stamp = None
         self.range_stamp = None
         self.odom_stamp = None
-        self.range_valid = False
+        self.valid_range_stamp = None    # the last reading that was not missing
         self.stop_pub = self.create_publisher(Bool, 'mission_stop', 10)
         self.finished_pub = self.create_publisher(Bool, 'mission_finished', 10)
         self.latest_lane_info = None
@@ -125,9 +125,9 @@ class MissionManagerNode(Node):
 
     def _on_obstacle_info(self, message):
         self.range_stamp = self._stamp(message)
-        self.range_valid = not math.isnan(message.distance)
-        if not self.range_valid:
+        if math.isnan(message.distance):
             return
+        self.valid_range_stamp = self.range_stamp
         if message.detected:
             self.obstacle_active = True
             self.clear_samples = 0
@@ -190,11 +190,12 @@ class MissionManagerNode(Node):
 
     def _publish_target_lane(self):
         now = self.get_clock().now().nanoseconds * 1e-9
-        stamps = (self.lane_stamp, self.range_stamp, self.odom_stamp)
-        fresh = all(t is not None and 0 <= now-t <= .5 for t in stamps)
+        # A stamp can be a moment ahead of this program's clock, because they travel separately.
+        # One missing distance reading is normal; the car waits only after .3 s without a good one (7.5 cm of road).
+        limits = ((self.lane_stamp, .5), (self.valid_range_stamp, .3), (self.odom_stamp, .5))
+        fresh = all(t is not None and -.05 <= now-t <= limit for t, limit in limits)
         stop = Bool()
-        stop.data = (self.finished or not fresh or not self.range_valid
-                     or self.waiting_for_adjacent_lane)
+        stop.data = self.finished or not fresh or self.waiting_for_adjacent_lane
         self.stop_pub.publish(stop)
         done = Bool()
         done.data = self.finished

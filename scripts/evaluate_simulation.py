@@ -295,6 +295,7 @@ def main():
     name=f'task{args.task}-{args.noisy}-{args.seed}'
     os.environ['ROS_DOMAIN_ID']=os.environ.get('ROS_DOMAIN_ID','91')
     os.environ['GZ_PARTITION']=os.environ.get('GZ_PARTITION','auto21_upgrade')
+    os.environ.setdefault('FASTRTPS_DEFAULT_PROFILES_FILE',str(Path(__file__).resolve().parents[1]/'src/gazebo/config/fastdds.xml'))   # room for whole pictures
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     with (args.output/(name+'-samples.jsonl')).open('w') as samples, (args.output/(name+'-launch.log')).open('w') as log:
         node=Capture(samples,args.output,args.noisy)

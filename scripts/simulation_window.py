@@ -83,7 +83,7 @@ def noise_rows(seed):
         ('Gyro shake', 'Gyro', '0.001 rad/s', '0.0017 rad/s', 'same', 'Filter: measurement noise'),
         ('Gyro offset', 'Gyro', '0.003 rad/s', 'also drifts slowly', 'same', 'Measured while standing still'),
         ('Distance error', 'ToF sensor', '4%, at least 1 cm', 'same', 'same', 'Starts turning early'),
-        ('Distance limit', 'ToF sensor', '1.2 m', 'same', f"{h['tof_cap_m']:.2f} m", 'Path clears a box in less'),
+        ('Distance limit', 'ToF sensor', '2.0 m', 'same', f"{h['tof_cap_m']:.2f} m", 'Path clears a box in less'),
         ('Missing readings', 'ToF sensor', '3%', 'same', '15%', 'Car stops until one returns'),
         ('Motors not equal', 'Wheel commands', 'none', 'none', f'left {left:+.1f}%, right {right:+.1f}%', 'Lane following corrects it'),
         ('Command delay', 'Wheel commands', 'none', 'none', '0.1 to 0.3 s', 'Dropped if older than 0.4 s'),

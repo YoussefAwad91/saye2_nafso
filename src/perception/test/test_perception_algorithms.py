@@ -163,3 +163,29 @@ def test_lane_summary_rejects_impossible_rows_and_widths():
             (good_rows, good_centers, list(range(108, 100, -1))),
             (good_rows, [100.] * 7, [100.] * 8)]:
         assert not _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480)[0]
+
+
+def _road_with_a_pale_far_tape():
+    """Light floor, two black tapes and a third, thin and blurred to grey."""
+    image = np.full((120, 200, 3), 200, dtype=np.uint8)
+    for row in range(20, 120):
+        half = 20 + row // 3
+        image[row, 100 - half:104 - half] = 0
+        image[row, 100 + half:104 + half] = 0
+        if row < 70:
+            image[row, 100 - 3 * half + 20:103 - 3 * half + 20] = 110
+    return image
+
+
+def test_a_pale_far_tape_is_found_by_comparing_it_with_the_floor():
+    arguments = (_road_with_a_pale_far_tape(), 0.4, 0.15, 70, 2, 0.8, 8)
+    assert not _estimate_lanes(*arguments)[1][0]
+    current, left, _ = _estimate_lanes(*arguments, max_relative_brightness=0.7)
+    assert current[0] and left[0]
+
+
+def test_uneven_light_alone_is_not_taken_for_tape():
+    image = np.repeat(np.linspace(90, 230, 200).astype(np.uint8)[None, :], 120, axis=0)
+    image = np.repeat(image[:, :, None], 3, axis=2)
+    lanes = _estimate_lanes(image, 0.4, 0.15, 70, 2, 0.8, 8, max_relative_brightness=0.7)
+    assert not any(lane[0] for lane in lanes)

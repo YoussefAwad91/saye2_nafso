@@ -90,7 +90,7 @@ def test_only_the_corridor_changes_the_tape_limit():
         return settings
     plain, corridor = limits('plain'), limits('corridor')
     changed = {(node, name) for node in plain for name in plain[node] if plain[node][name] != corridor[node][name]}
-    assert changed == {('/lane_detector_node', 'black_threshold')} and plain.keys() == corridor.keys()
+    assert changed == {('/lane_detector_node', 'black_threshold'), ('/lane_detector_node', 'max_relative_brightness')} and plain.keys() == corridor.keys()
 
 
 def test_harsh_wheel_errors_reach_the_wheels():
@@ -297,6 +297,17 @@ def test_a_crash_while_closing_cannot_pass(tmp_path):
     assert 'program_closed_badly' not in _recording(tmp_path, poses, began + stop + fine)
     for end in ('', crash):
         assert 'program_closed_badly' in _recording(tmp_path, poses, began + stop + end)
+
+
+def test_gazebo_crashing_after_the_drive_does_not_fail_it(tmp_path):
+    poses = [(0., .15, 0., 0.), (.1, .15, 0., 0.)]
+    began = '[INFO] [gazebo-1]: process started with pid [9]\n'
+    stop = '[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n'
+    crash = "[ERROR] [gazebo-1]: process has died [pid 9, exit code -11, cmd 'x'].\n"
+    stuck = "[ERROR] [gazebo-1]: process[gazebo-1] failed to terminate '5' seconds after receiving 'SIGINT'\n"
+    after = _recording(tmp_path, poses, began + stop + stuck + crash)
+    assert not {'program_closed_badly', 'runtime_or_control_failure'} & set(after)
+    assert 'program_ended_early' in _recording(tmp_path, poses, began + crash + stop)     # during the drive it still counts
 
 
 def test_slip_proxy_uses_joint_names_not_message_order():

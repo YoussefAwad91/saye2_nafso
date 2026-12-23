@@ -33,10 +33,14 @@ def between(truth, velocities, clearances):
 
 
 def closing_problems(log):
-    """Programs that crashed while closing, or that never reported closing."""
+    """Programs that crashed while closing, or that never reported closing.
+
+    Gazebo is left out once it was told to close: its graphics often crash then, after the drive is over.
+    """
     started = set(re.findall(r'\[([\w.-]+)\]: process started with pid', log))
     clean = set(re.findall(r'\[([\w.-]+)\]: process has finished cleanly', log))
-    return sorted(started - clean)
+    told = 'user interrupted with ctrl-c' in log
+    return sorted(p for p in started - clean if not (told and p.startswith('gazebo-')))
 
 
 def score(samples, summary, task=2):
@@ -136,9 +140,8 @@ def score(samples, summary, task=2):
         reasons.append('final_command_not_zero')
     log = Path(samples).with_name(Path(samples).name.replace('-samples.jsonl',
         '-launch.log')).read_text()
-    if any((x in log
-            for x in ['Traceback (most recent call last)', 'failed to terminate',
-                      'Lane change failed'])):
+    stuck = [line for line in log.splitlines() if 'failed to terminate' in line and '[gazebo-' not in line]
+    if stuck or 'Traceback (most recent call last)' in log or 'Lane change failed' in log:
         reasons.append('runtime_or_control_failure')
     # Only `create`, which places the car, may end before the run is told to stop.
     running = log.split('user interrupted with ctrl-c')[0]

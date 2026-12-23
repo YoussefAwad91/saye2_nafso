@@ -2,3 +2,4 @@
 lane_detector_node:
   ros__parameters:
     black_threshold: 35                 # The corridor floor is about as dark as the plain floor's limit of 70.
+    max_relative_brightness: 0.0        # Off: the joints between the floor tiles are darker lines too.

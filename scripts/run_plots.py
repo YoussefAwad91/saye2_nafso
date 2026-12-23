@@ -95,7 +95,7 @@ def sensor_series(run, tab, name, cfg):
             for x, y in reversed(BOXES):
                 ahead = (x - BOX_HALF - sensor > 0) & (np.abs(tab['true_y_m'] - y) < BOX_HALF)
                 front = np.where(ahead, x - BOX_HALF - sensor, front)
-            front = np.where(front < 1.5, front, np.nan)
+            front = np.where(front < _reach(run) + .1, front, np.nan)
         return 'Distance ahead (m)', raw[:, 0], np.where(np.isinf(raw[:, 1]), np.nan, raw[:, 1]), t, None, None, front
     if name == 'Gyro':
         raw = np.array(run.gyro, float).reshape(-1, 2)
@@ -148,9 +148,9 @@ def draw_heading_error(ax, run, tab, cfg, window=None):
     keep = _inside(tab, window)
     top = 5.
     for label, colour, error, width in heading_errors(tab):
-        ax.plot(tab['time_s'][keep], error[keep], color=colour, lw=width, label=f'{label}: {_last(error):.1f}°')
+        ax.plot(tab['time_s'][keep], error[keep], color=colour, lw=width, label=f'{label}: {_last(error):.1f}°' + (' (follows the gyro)' if label == 'Combined' else ''))
         top = max(top, 1.08 * np.nanmax(error[keep], initial=0))
-    ax.set(ylim=(0, top), xlabel='Time (s)', ylabel='Degrees off')
+    ax.set(ylim=(0, top), xlabel='Time (s)', ylabel='Away from the true heading (degrees)')
     ax.grid(axis='y', color='#dddad2', lw=.7)
     _legend(ax)
 
@@ -160,28 +160,33 @@ def draw_distance_error(ax, run, tab, cfg, window=None):
     error = 100 * np.abs(tab['wheel_distance_m'] - tab['true_distance_m'])
     imu = _last(np.abs(tab['imu_distance_m'] - tab['true_distance_m']))
     ax.plot(tab['time_s'][keep], error[keep], color=WHEELS, lw=2, label=f'Wheels only: {_last(error):.1f} cm')
-    ax.set(ylim=(0, max(5, 1.15 * np.nanmax(error[keep], initial=0))), xlabel='Time (s)', ylabel='Centimetres off')
+    ax.set(ylim=(0, max(5, 1.15 * np.nanmax(error[keep], initial=0))), xlabel='Time (s)', ylabel='Away from the true distance (cm)')
     ax.grid(axis='y', color='#dddad2', lw=.7)
     if math.isfinite(imu):
         ax.text(.02, .95, f'IMU only: {imu:.1f} m off, too far to draw', transform=ax.transAxes, va='top')
     _legend(ax)
 
 
+def _reach(run):
+    """How far the distance sensor sees in this run (m)."""
+    return run.range[0][2] if run.range else 2.
+
+
 def _box_ahead(run, tab, cfg):
-    """True distance to a box in front, nan when there is none within 1.5 m."""
+    """True distance to a box in front, nan when there is none within the sensor's reach."""
     front = np.full(len(tab['time_s']), np.nan)
     if run.task == 2:
         sensor = tab['true_x_m'] + cfg['sensor_x'] * np.cos(tab['true_yaw_rad'])
         for x, y in reversed(BOXES):
             ahead = (x - BOX_HALF - sensor > 0) & (np.abs(tab['true_y_m'] - y) < BOX_HALF)
             front = np.where(ahead, x - BOX_HALF - sensor, front)
-    return np.where(front < 1.5, front, np.nan)
+    return np.where(front < _reach(run) + .1, front, np.nan)
 
 
 def missing_readings(run, tab, cfg):
     """(times of missing ToF readings that mattered, times of the others). They matter near a box or when the car paused."""
     front, t = _box_ahead(run, tab, cfg), tab['time_s']
-    limit = run.range[0][2] if run.range else 1.2
+    limit = min(1.2, _reach(run))      # further away a box does not matter yet
     pauses = [a for a, stopped in run.stop if stopped and a > 1.5]
     if run.finished:
         pauses = pauses[:-1]      # the last stop is the finish
@@ -198,8 +203,8 @@ def draw_tof(ax, run, tab, cfg, window=None):
     t, front = tab['time_s'][keep], front[keep]
     seen = np.array([(a, b) for a, b, _ in run.range if b is not None and math.isfinite(b) and (not window or a >= window[0])], float).reshape(-1, 2)
     mattered, others = ([a for a in times if not window or a >= window[0]] for times in missing_readings(run, tab, cfg))
-    ax.plot(t, front, color=TRUE, lw=1.8, label='True distance')
-    ax.plot(seen[:, 0], seen[:, 1], 'o', ms=5, color=FILTER, label='ToF reading')
+    ax.plot(t, front, color=TRUE, lw=1.8, label='True distance, from Gazebo')
+    ax.plot(seen[:, 0], seen[:, 1], 'o', ms=5, color=FILTER, label='What the sensor reads')
     ax.vlines(mattered, 0, .25, color=MISSING, lw=3, label=f'Missing reading that mattered: {len(mattered)}')
     clear = np.isnan(front)
     start, end = (window if window else (t[0], t[-1])) if len(t) else (0, 1)
@@ -207,9 +212,9 @@ def draw_tof(ax, run, tab, cfg, window=None):
     for a, b in edges.reshape(-1, 2):
         a, b = t[a], t[b - 1]
         if b - a > .15 * (end - start):
-            ax.text((a + b) / 2, .7, 'No box ahead' if run.task == 2 else 'No box on this road', ha='center', va='center', color='#5d5a52', fontsize=13,
+            ax.text((a + b) / 2, .6 * _reach(run), 'No box ahead' if run.task == 2 else 'No box on this road', ha='center', va='center', color='#5d5a52', fontsize=13,
                     bbox=dict(fc=PAPER, ec='none', pad=3))
-    ax.set(xlim=(start, max(end, start + 1)), ylim=(0, 1.4), xlabel=f'Time (s).  {len(others)} other missing readings had no effect.', ylabel='Distance to the box (m)')
+    ax.set(xlim=(start, max(end, start + 1)), ylim=(0, 1.15 * _reach(run)), xlabel=f'Time (s).  {len(others)} other missing readings had no effect.', ylabel='Distance to the box (m)')
     ax.grid(axis='y', color='#dddad2', lw=.7)
     _legend(ax)
 
@@ -232,7 +237,7 @@ def draw_camera_error(ax, run, tab, cfg, window=None):
     if run.task == 2:
         _shade_changes(ax, tab, keep, 'Changing lane, camera not used')
     ax.plot(t, error, 'o', ms=3.5, color=FILTER, label='Camera error')
-    ax.set(ylim=(-.2, max(5, 1.1 * np.nanmax(error, initial=0))), xlabel='Time (s)', ylabel='Centimetres off')
+    ax.set(ylim=(-.2, max(5, 1.1 * np.nanmax(error, initial=0))), xlabel='Time (s)', ylabel='Away from the true lane middle (cm)')
     ax.grid(axis='y', color='#dddad2', lw=.7)
     _legend(ax)
 
@@ -258,8 +263,8 @@ def draw_sensor(ax, run, tab, name, cfg, window=None):
         ax.set_ylim(-30, 30)
     if name == 'ToF sensor':
         missing = [a for a, b, _ in run.range if b is not None and math.isnan(b) and (not window or a >= window[0])]
-        ax.vlines(missing, 0, 1.4, color=MISSING, lw=1.6, alpha=.6, label=f'No reading ({len(missing)})', zorder=1)
-        ax.set_ylim(0, 1.4)
+        ax.vlines(missing, 0, 1.15 * _reach(run), color=MISSING, lw=1.6, alpha=.6, label=f'No reading ({len(missing)})', zorder=1)
+        ax.set_ylim(0, 1.15 * _reach(run))
     ax.set_xlabel('Time (s)')
     ax.set_ylabel(label)
     ax.grid(color='#dddad2', lw=.7)
@@ -338,8 +343,8 @@ def fig_position(run, tab, result, cfg):
 
 def fig_confidence(run, tab, result, cfg):
     fig, ax = _figure()
-    ax.fill_between(tab['time_s'], -200 * tab['sigma_x_m'], 200 * tab['sigma_x_m'], color=FILTER, alpha=.3, lw=0, label='Error the car expects')
-    ax.plot(tab['time_s'], 100 * (tab['est_x_m'] - tab['true_x_m']), color=TRUE, lw=1.8, label='Real error')
+    ax.fill_between(tab['time_s'], -200 * tab['sigma_x_m'], 200 * tab['sigma_x_m'], color=FILTER, alpha=.3, lw=0, label='How wrong the car thinks it may be')
+    ax.plot(tab['time_s'], 100 * (tab['est_x_m'] - tab['true_x_m']), color=TRUE, lw=1.8, label='How wrong it really is')
     ax.set_title(f"Truth inside the orange oval {result['inside_2sigma_percent']:.0f}% of the time, about {IDEAL_INSIDE:.0f}% is right")
     _style(ax, 'Time (s)', 'Forward position error (cm)')
     ax.legend(loc='upper left')
@@ -390,13 +395,13 @@ MEANING = {
     'Where it stopped': 'Did it stop past the line? The grey car is real. The dashed one is where it thinks it is.',
     'Lane-centre error': 'Does it drive in the middle of the lane? This judges the driving, not the sensors.',
     'Position error': 'How wrong is the car about its own place? Lower is better.',
-    'Filter confidence': 'Does the car know how wrong it may be? The black line should stay inside the orange band most of the time.',
-    'ToF sensor': 'How far is the box ahead? A red mark is a missing reading that mattered: a box was near, or the car paused.',
-    'Heading error': 'Does the car know which way it points? 0 is perfect. The gyro keeps it right; the wheels alone drift away.',
-    'Distance error': 'Does the car know how far it has gone? It uses the wheels for this. 0 is perfect.',
+    'Filter confidence': 'Does the car know how wrong it may be? Black outside the band: it is further from where it thinks than it believes possible, so it could stop in the wrong place and be sure of it.',
+    'ToF sensor': 'Dots are what the sensor reads, black is the true distance from Gazebo. Dots on the line: the sensor is right. A red mark is a missing reading that mattered: a box was near, or the car paused.',
+    'Heading error': 'Does the car know which way it points? 0 is perfect. Combined lies on the gyro on purpose: for turning, the gyro is far better than the wheels. Combining pays off in the position.',
+    'Distance error': 'Does the car know how far it has gone? The distance the wheels counted, minus the real one from Gazebo. 0 is perfect.',
     'Gyro': 'How fast the car turns; left is positive. The gyro is a little off from the start, so the car measures that while standing still and removes it.',
     'Wheel sensors': 'Forward speed, worked out from how fast the wheels turn.',
-    'Camera': 'Can the camera be trusted? 0 is exactly right. Only New noise spoils its picture. While changing lane (shaded) the car steers by its position instead.'}
+    'Camera': 'The camera says where the middle of the lane is. This is how far that is from the real middle. 0 is exactly right. Only New noise spoils its picture. While changing lane (shaded) the car steers by its position instead.'}
 
 
 def find_samples(path):

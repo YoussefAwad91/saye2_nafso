@@ -50,8 +50,23 @@ def _summarize_lane(rows, centers, widths, image_center, lane_width_m,
     return True, lateral_offset, heading_error, confidence
 
 
+def _find_tape(grayscale, black_threshold, max_relative_brightness):
+    """Mark tape: pixels that are black, or clearly darker than the floor around them.
+
+    A blurred picture turns the thin, far tape grey, so a fixed limit alone loses it.
+    """
+    black = grayscale <= black_threshold
+    if max_relative_brightness <= 0.0:
+        return black
+    side = 61      # px, several times the width of the nearest tape line
+    floor = cv2.blur(cv2.dilate(grayscale, np.ones((1, side), np.uint8)), (side, 1))
+    darker = cv2.subtract(floor, grayscale) > 30      # grey levels, above the camera's grain
+    return black | (darker & (grayscale < max_relative_brightness * floor.astype(np.float32)))
+
+
 def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
-                    min_line_width_px, max_lane_width_fraction, min_valid_rows):
+                    min_line_width_px, max_lane_width_fraction, min_valid_rows,
+                    max_relative_brightness=0.0):
     """Return estimates for the current, left-adjacent, and right-adjacent lanes."""
     height, width = image.shape[:2]
     if height < 2 or width < 2:
@@ -60,7 +75,7 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
 
     roi_top = int(height * roi_top_fraction)
     grayscale = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    dark_pixels = grayscale[roi_top:, :] <= black_threshold
+    dark_pixels = _find_tape(grayscale[roi_top:, :], black_threshold, max_relative_brightness)
     image_center = (width - 1) / 2.0
     min_separation = max(2 * min_line_width_px, int(width * 0.03))
     max_separation = width * max_lane_width_fraction
@@ -156,6 +171,7 @@ class LaneDetectorNode(Node):
         self.declare_parameter('lane_width_m')
         self.declare_parameter('roi_top_fraction')
         self.declare_parameter('black_threshold')
+        self.declare_parameter('max_relative_brightness', 0.0)
         self.declare_parameter('min_line_width_px')
         self.declare_parameter('max_lane_width_fraction')
         self.declare_parameter('min_valid_rows')
@@ -163,6 +179,7 @@ class LaneDetectorNode(Node):
         self.lane_width_m = self.get_parameter('lane_width_m').value
         self.roi_top_fraction = self.get_parameter('roi_top_fraction').value
         self.black_threshold = self.get_parameter('black_threshold').value
+        self.max_relative_brightness = self.get_parameter('max_relative_brightness').value
         self.min_line_width_px = self.get_parameter('min_line_width_px').value
         self.max_lane_width_fraction = self.get_parameter(
             'max_lane_width_fraction').value
@@ -183,6 +200,8 @@ class LaneDetectorNode(Node):
             raise ValueError('roi_top_fraction must be in [0.0, 1.0)')
         if not 0 <= self.black_threshold <= 255:
             raise ValueError('black_threshold must be in [0, 255]')
+        if not 0.0 <= self.max_relative_brightness < 1.0:
+            raise ValueError('max_relative_brightness must be in [0.0, 1.0)')
         if self.min_line_width_px < 1:
             raise ValueError('min_line_width_px must be positive')
         if not 0.0 < self.max_lane_width_fraction <= 1.0:
@@ -205,6 +224,7 @@ class LaneDetectorNode(Node):
             self.min_line_width_px,
             self.max_lane_width_fraction,
             self.min_valid_rows,
+            self.max_relative_brightness,
         )
         lane_info = LaneInfo()
         lane_info.header = image_msg.header

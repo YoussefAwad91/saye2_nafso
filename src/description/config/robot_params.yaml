@@ -68,7 +68,7 @@ sensors:
     fov: 0.436332
     samples: 11
     min_range: 0.05
-    max_range: 1.2
+    max_range: 2.0
   wheel_encoders:
     left_joint: left_wheel_joint
     right_joint: right_wheel_joint

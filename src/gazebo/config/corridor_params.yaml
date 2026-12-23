@@ -1,0 +1,4 @@
+# Used on top of sim_params.yaml only with floor:=corridor. Everything else stays the same.
+lane_detector_node:
+  ros__parameters:
+    black_threshold: 35                 # The corridor floor is about as dark as the plain floor's limit of 70.

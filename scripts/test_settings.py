@@ -41,7 +41,9 @@ def test_lane_turn_limit_cannot_exceed_the_box_turn_limit():
 def test_a_saved_set_is_checked_again_when_opened(tmp_path):
     path = tmp_path / 'set.json'
     save(path, 2, 'Harsh', {SPEED: .3})
-    assert load(path) == {'task': 2, 'noise': 'Harsh', 'changed': {SPEED: .3}}
+    assert load(path) == {'task': 2, 'noise': 'Harsh', 'changed': {SPEED: .3}, 'floor': 'Plain'}
+    save(path, 1, 'Normal', {}, 'Corridor')
+    assert load(path)['floor'] == 'Corridor'
     for bad in ({SPEED: 9}, {'unknown.setting': 1}):
         path.write_text(json.dumps({'task': 2, 'noise': 'Harsh', 'changed': bad}))
         with pytest.raises(ValueError):

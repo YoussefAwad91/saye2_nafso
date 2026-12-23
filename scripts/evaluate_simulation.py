@@ -43,11 +43,12 @@ def source_hashes():
             if f.is_file() and f.suffix in ('.py','.yaml','.sdf','.xacro','.xml') and '__pycache__' not in str(f)}
 
 
-def expected_settings(task,noisy,seed,extra=None):
-    """What every program should report: sim_params.yaml, the run's own file, then the launch options."""
+def expected_settings(task,noisy,seed,extra=None,floor='plain'):
+    """What every program should report: sim_params.yaml, the floor's file, the run's own file, then the launch options."""
     root=Path(__file__).resolve().parents[1]
     expected={}
-    for text in [(root/'src/gazebo/config/sim_params.yaml').read_text()]+([Path(extra).read_text()] if extra else []):
+    files=[root/'src/gazebo/config/sim_params.yaml']+([root/'src/gazebo/config/corridor_params.yaml'] if floor=='corridor' else [])+([Path(extra)] if extra else [])
+    for text in [f.read_text() for f in files]:
         for name,part in (yaml.safe_load(text) or {}).items():
             expected.setdefault('/'+name.lstrip('/'),{}).update(part.get('ros__parameters') or {})
     expected.pop('/**',None)
@@ -332,11 +333,11 @@ def main():
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid,signal.SIGKILL); process.wait()
             (args.output/"actual-resolved-params.json").write_text(json.dumps(node.resolved,indent=2))
-            result=dict(command=command,reason=reason,stops=run.stops,opening_s=run.opened,wall_s=time.monotonic()-node.start,
+            result=dict(command=command,reason=reason,floor=args.floor,stops=run.stops,opening_s=run.opened,wall_s=time.monotonic()-node.start,
                         truth_first=node.truth[0] if node.truth else None,
                         truth_last=node.truth[-1] if node.truth else None,
                         parameter_requests=node.param_log,
-                        settings_problems=settings_problems(expected_settings(args.task,args.noisy,args.seed,args.extra_params),node.resolved),
+                        settings_problems=settings_problems(expected_settings(args.task,args.noisy,args.seed,args.extra_params,args.floor),node.resolved),
                         launch_exit=process.returncode,
                         camera_rates={k:dict(frames=len(v),first=v[0] if v else None,last=v[-1] if v else None,
                             simulation_fps=(len(v)-1)/(v[-1]-v[0]) if len(v)>1 and v[-1]>v[0] else None)

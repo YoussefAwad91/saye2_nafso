@@ -82,6 +82,17 @@ def test_optional_params_last_and_noise_routing(tmp_path):
             assert bool(bridge['remappings']) == (noise == 'harsh')
 
 
+def test_only_the_corridor_changes_the_tape_limit():
+    from evaluate_simulation import expected_settings
+
+    def limits(floor):
+        settings = expected_settings(2, 'true', 21, floor=floor)
+        return settings
+    plain, corridor = limits('plain'), limits('corridor')
+    changed = {(node, name) for node in plain for name in plain[node] if plain[node][name] != corridor[node][name]}
+    assert changed == {('/lane_detector_node', 'black_threshold')} and plain.keys() == corridor.keys()
+
+
 def test_harsh_wheel_errors_reach_the_wheels():
     import importlib.util
     import rclpy

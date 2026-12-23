@@ -100,7 +100,9 @@ bash start.sh task:=2 floor:=corridor
 
 The colours follow a photo. The width, lamp spacing and lamp strength are estimates, listed at the top of `src/gazebo/worlds/corridor/make_corridor.py`.
 
-**The car does not drive on this floor yet.** The lane detector counts grey 70 and below as tape (`black_threshold` in `sim_params.yaml`), and this floor is about that dark, so it mistakes floor for tape. With the limit at 35 it drove Task 2 once at the Normal level. The right limit for the real car depends on its own camera, so set it from a picture taken by that camera in the corridor.
+The lane detector counts grey 70 and below as tape (`black_threshold` in `sim_params.yaml`). This floor is about that dark, so the car would mistake floor for tape. With this floor the limit is therefore 35 (`corridor_params.yaml`), and nothing else changes.
+
+At the Normal level, seeds 21 to 23, the car passed Task 2 in 3 of 3 runs. It passed Task 1 with all three seeds, one of them on the second try: the first time the car never started, because the computer was busy compiling and the position filter got no readings. The other levels are not tested on this floor. The right limit for the real car depends on its own camera, so set it from a picture taken by that camera in the corridor.
 
 ## Difficulty levels
 

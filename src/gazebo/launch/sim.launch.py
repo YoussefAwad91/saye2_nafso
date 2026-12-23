@@ -56,12 +56,14 @@ def launch_setup(context, *args, **kwargs):
     desc_share = get_package_share_directory('description')
 
     world = os.path.join(gz_share, 'worlds', world_file)
+    floor_params = []
     if LaunchConfiguration('floor').perform(context) == 'corridor':
         world = corridor_world(world)
+        floor_params = [os.path.join(gz_share, 'config', 'corridor_params.yaml')]
     bridge_cfg = os.path.join(gz_share, 'config', 'bridge.yaml')
     params_file = os.path.join(gz_share, 'config', 'sim_params.yaml')
     def configured(*fixed):
-        return [params_file, *fixed] + ([extra] if extra else [])
+        return [params_file, *floor_params, *fixed] + ([extra] if extra else [])
     xacro_file = os.path.join(desc_share, 'urdf', 'robot.urdf.xacro')
     rviz_cfg = os.path.join(desc_share, 'rviz', 'robot.rviz')
     adapter = os.path.join(gz_share, 'scripts', 'scan_to_range.py')

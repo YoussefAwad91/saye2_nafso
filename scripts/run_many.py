@@ -2,7 +2,7 @@
 """Several seeds, one simulation at a time, then one table and one plot per question.
 
 Usage: run_many.py OUTPUT_FOLDER [--tasks 2] [--noise false true harsh] [--seeds 21 22 23 24 25]
-                   [--extra-params FILE] [--plots-only]
+                   [--floor plain|corridor] [--extra-params FILE] [--plots-only]
 Finished runs are kept, so running the same line again carries on where it stopped.
 It refuses a folder whose runs used other settings or other code.
 """
@@ -33,18 +33,19 @@ QUESTIONS = {   # file name: result key, scale, axis label, reference line
     'forward_error': ('final_forward_error_m', 100, 'Forward position error at the end (cm)', (0, None))}
 
 
-def same_run(summary, extra):
+def same_run(summary, extra, floor='plain'):
     """True when a finished run used these settings and this code."""
     return (summary.get('extra_params_contents') == (extra.read_text() if extra else None)
+            and summary.get('floor', 'plain') == floor
             and summary.get('source_hashes') == source_hashes())
 
 
-def run_one(folder, task, noise, seed, extra):
+def run_one(folder, task, noise, seed, extra, floor='plain'):
     summary = folder / f'task{task}-{noise}-{seed}-summary.json'
     if summary.exists():
         saved = json.loads(summary.read_text())
         if saved['reason'] != 'interrupted':
-            if not same_run(saved, extra):
+            if not same_run(saved, extra, floor):
                 sys.exit(f'{folder} holds a run with other settings or other code. Choose a new output folder.')
             return
     while other_simulators():
@@ -53,7 +54,7 @@ def run_one(folder, task, noise, seed, extra):
     partition = f'batch_{os.getpid()}_{int(time.time())}'
     env = dict(os.environ, GZ_PARTITION=partition, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '93'))
     command = [sys.executable, str(ROOT / 'scripts/evaluate_simulation.py'), '--task', str(task), '--noisy', noise,
-               '--seed', str(seed), '--output', str(folder)] + (['--extra-params', str(extra)] if extra else [])
+               '--seed', str(seed), '--output', str(folder), '--floor', floor] + (['--extra-params', str(extra)] if extra else [])
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'batch.log').open('w') as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -142,6 +143,7 @@ def main():
     parser.add_argument('--tasks', type=int, nargs='+', default=[2])
     parser.add_argument('--noise', nargs='+', choices=[k for k, _ in NAMES], default=[k for k, _ in NAMES])
     parser.add_argument('--seeds', type=int, nargs='+', default=[21, 22, 23, 24, 25])
+    parser.add_argument('--floor', choices=['plain', 'corridor'], default='plain')
     parser.add_argument('--extra-params', type=Path)
     parser.add_argument('--plots-only', action='store_true')
     args = parser.parse_args()
@@ -149,7 +151,7 @@ def main():
         jobs = [(t, n, s) for s in args.seeds for t in args.tasks for n in args.noise]   # seed first: even groups if cut short
         for i, (task, noise, seed) in enumerate(jobs, 1):
             print(f'{i} of {len(jobs)}: task {task}, {noise}, seed {seed}', flush=True)
-            run_one(args.output / f'task{task}_{noise}_{seed}', task, noise, seed, args.extra_params)
+            run_one(args.output / f'task{task}_{noise}_{seed}', task, noise, seed, args.extra_params, args.floor)
     rows = collect(args.output)
     draw(rows, args.output)
     for r in rows:

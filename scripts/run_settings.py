@@ -16,6 +16,11 @@ NOISE = {'Clean': ('false', 'Perfect sensors and motors.'),
          'Normal': ('true', 'Small sensor errors, like the real car on a good day.'),
          'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera. The car does not pass this yet.')}
 
+CORRIDOR = yaml.safe_load((ROOT / 'src/gazebo/config/corridor_params.yaml').read_text())
+TAPE = [part['lane_detector_node']['ros__parameters']['black_threshold'] for part in (NORMAL, CORRIDOR)]
+FLOORS = {'Plain': ('plain', f'Light grey floor. Grey {TAPE[0]} and darker counts as tape.'),
+          'Corridor': ('corridor', f'Looks like the real corridor. Its floor is dark, so the tape limit is {TAPE[1]} here, not {TAPE[0]}. At Normal the car passed both tasks here, three seeds each.')}
+
 
 @dataclass(frozen=True)
 class Setting:
@@ -113,14 +118,15 @@ def clash(values):
     return None
 
 
-def save(path, task, noise, changed):
-    Path(path).write_text(json.dumps(dict(task=task, noise=noise, changed=changed), indent=2))
+def save(path, task, noise, changed, floor='Plain'):
+    Path(path).write_text(json.dumps(dict(task=task, noise=noise, changed=changed, floor=floor), indent=2))
 
 
 def load(path):
     """Read a saved set and check it again, because the file may have been edited by hand."""
     data = json.loads(Path(path).read_text())
-    if data.get('task') not in (1, 2) or data.get('noise') not in NOISE or not isinstance(data.get('changed'), dict):
+    data.setdefault('floor', 'Plain')      # sets saved before there was a choice
+    if data.get('task') not in (1, 2) or data.get('noise') not in NOISE or data['floor'] not in FLOORS or not isinstance(data.get('changed'), dict):
         raise ValueError('This file is not a saved set of settings.')
     for name, value in data['changed'].items():
         if name not in BY_ID:

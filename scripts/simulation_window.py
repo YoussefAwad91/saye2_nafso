@@ -355,6 +355,11 @@ class Window(W.QMainWindow):
         column.addLayout(line)
         self.noise_words = W.QLabel(objectName='effect', wordWrap=True)
         column.addWidget(self.noise_words)
+        self.floors, line = self._choice(list(run_settings.FLOORS), 0, self._choice_changed)
+        column.addWidget(W.QLabel('Floor', objectName='heading'))
+        column.addLayout(line)
+        self.floor_words = W.QLabel(objectName='effect', wordWrap=True)
+        column.addWidget(self.floor_words)
         column.addWidget(W.QLabel('Settings', objectName='heading'))
         self.rows = {s.id: Row(s) for s in run_settings.SETTINGS}
         for row in self.rows.values():
@@ -544,6 +549,10 @@ class Window(W.QMainWindow):
         return self.tasks.checkedId() + 1
 
     @property
+    def floor(self):
+        return self.floors.checkedButton().text()
+
+    @property
     def level(self):
         return self.levels.checkedButton().text()
 
@@ -561,6 +570,7 @@ class Window(W.QMainWindow):
 
     def _choice_changed(self):
         self.noise_words.setText(run_settings.NOISE[self.level][1])
+        self.floor_words.setText(run_settings.FLOORS[self.floor][1])
         for row in self.rows.values():
             row.use_for(self.task, self.level)
         self._show_changes()
@@ -592,10 +602,11 @@ class Window(W.QMainWindow):
                     item.setFont(font)
                 self.noise.setItem(r, c, item)
 
-    def put(self, task, noise, changed):
+    def put(self, task, noise, changed, floor='Plain'):
         """Fill the window from a saved set or an earlier run."""
         self.tasks.button(task - 1).setChecked(True)
         self.levels.button(list(run_settings.NOISE).index(noise)).setChecked(True)
+        self.floors.button(list(run_settings.FLOORS).index(floor)).setChecked(True)
         for name, row in self.rows.items():
             row.set(changed.get(name, row.setting.normal))
 
@@ -604,7 +615,7 @@ class Window(W.QMainWindow):
         name, _ = W.QFileDialog.getSaveFileName(self, 'Save these settings', str(SETS / 'my settings.json'), 'Settings (*.json)')
         if name:
             path = Path(name).with_suffix('.json')
-            run_settings.save(path, self.task, self.level, self.changed())
+            run_settings.save(path, self.task, self.level, self.changed(), self.floor)
             self.status.setText(f'Saved as {path.stem}')
 
     def load_set(self):
@@ -627,7 +638,7 @@ class Window(W.QMainWindow):
         return self.process is None or self.run.state in (None, 'opening', 'ready')
 
     def wanted(self):
-        return dict(task=self.task, level=self.level, seed=self.seed(), changed=self.changed(), viewers=self.viewers.isChecked())
+        return dict(task=self.task, level=self.level, floor=self.floor, seed=self.seed(), changed=self.changed(), viewers=self.viewers.isChecked())
 
     def _opening_words(self):
         if self.wanted() != self.opened:
@@ -677,10 +688,11 @@ class Window(W.QMainWindow):
         self.partition = f'window_{os.getpid()}_{int(time.time())}'
         self.env = dict(os.environ, GZ_PARTITION=self.partition, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '92'))
         command = [sys.executable, str(ROOT / 'scripts/evaluate_simulation.py'), '--task', str(task),
-                   '--noisy', noisy, '--seed', str(seed), '--output', str(folder), '--hold']
+                   '--noisy', noisy, '--seed', str(seed), '--output', str(folder), '--hold',
+                   '--floor', run_settings.FLOORS[self.opened['floor']][0]]
         if self.opened['viewers']:
             command.append('--viewers')
-        run_settings.save(folder / 'settings.json', task, level, changed)
+        run_settings.save(folder / 'settings.json', task, level, changed, self.opened['floor'])
         extra = run_settings.ros_parameters(changed)
         if extra:
             (folder / 'settings.yaml').write_text(yaml.safe_dump(extra))
@@ -823,12 +835,14 @@ class Window(W.QMainWindow):
         self.live.task = None
         noise = {'clean': 'Clean', 'normal noise': 'Normal', 'harsh noise': 'Harsh'}[self.result['noise']]
         settings = self.samples.with_name('settings.json')
+        self.result_floor = 'Plain'
         if settings.exists():
-            changed = run_settings.load(settings)['changed']
+            saved = run_settings.load(settings)
+            changed, self.result_floor = saved['changed'], saved['floor']
         else:
             seed = self.result['seed']
             changed = {} if noise == 'Clean' or seed == 21 else {'sensor_noise_adapter.seed': seed}
-        self.put(self.run.task, noise, changed)
+        self.put(self.run.task, noise, changed, self.result_floor)
         self.proof.setText(self._proof(changed))
         self.redraw()
         self.run.read_log(self._launch_log())
@@ -846,7 +860,7 @@ class Window(W.QMainWindow):
         cells = [f"<td style='padding:3px 14px 3px 0'>{a}</td><td style='padding:3px 22px 3px 0; font-weight:bold'>{b}</td>" for a, b in rows + small]
         half = (len(cells) + 1) // 2
         lines = [f"<tr>{cells[i]}{cells[i + half] if i + half < len(cells) else ''}</tr>" for i in range(half)]
-        title = f"Task {self.result['task']}, {self.result['noise']}, seed {self.result['seed']}"
+        title = f"Task {self.result['task']}, {self.result['noise']}, seed {self.result['seed']}" + (', corridor floor' if self.result_floor == 'Corridor' else '')
         return f"<div style='font-size:13pt'>{title}</div><table style='font-size:11pt'>{''.join(lines)}</table>"
 
     def _proof(self, changed):

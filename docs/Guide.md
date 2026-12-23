@@ -81,8 +81,9 @@ Six small programs do the driving. Each does one job and passes its answer on.
 
 **Which sensor is used for what?**
 
-- **Following a lane:** the camera alone steers.
-- **Changing lane:** the filter's position and heading steer. The camera can't do this part, because it can't tell which of the two lanes it is measuring.
+- **Following a lane:** the camera. The filter carries each picture forward from the moment it was taken to now.
+- **Changing lane:** the filter's position and heading, corrected by the camera. The camera says which way the road runs and where the lane middles are, but only pictures that agree with the filter are used. It can't do this part alone, because it can't tell which of the two lanes it is measuring.
+- **Seeing the lane beside:** the camera. In a poor picture it looks for the next tape exactly one lane width away, because it knows where its own lane is.
 - **Seeing a box:** the distance sensor (time of flight, ToF).
 - **Knowing when to stop:** the filter's position.
 
@@ -124,7 +125,7 @@ These are the values:
 - The two wheel errors in Normal cancel out in the distance, but not in the heading. So on Normal the wheels look very good at one and very bad at the other.
 - A small heading error grows. If the car points 1° wrong for 10 m, it ends up 17 cm to the side.
 - The gyro's shake hardly matters, because it averages out. Its offset matters, because it always pulls the same way.
-- A missing distance reading costs time, not accuracy. The car waits for the next one.
+- One missing distance reading changes nothing. The car waits only after 0.3 s without a good one.
 
 Harsh adds wheel slip of 3 to 15% in short bursts, motors up to 6% off, commands 0.1 to 0.3 s late, a camera at 10 to 15 pictures per second, a distance sensor that only sees 0.7 to 0.8 m, and 15% missing readings. These are guesses at a bad day.
 

@@ -71,7 +71,9 @@ The true position (`evaluation/ground_truth`) is only used to judge a run. No pr
 
 **Position filter.** The state is x, y, yaw and yaw rate, plus a held speed. Prediction uses v = r(wR + wL)/2 and yaw rate = r(wR - wL)/track; the wheel difference and the gyro both correct the yaw rate. The car stands still for 50 gyro samples at the start to measure the gyro's offset. A 30 ms window puts late measurements back in order. If wheel or gyro data goes missing the position is withheld, and a gap above 0.5 s marks it invalid until a restart.
 
-**Lane change.** It ends after the planned distance, once the car is within 0.025 m and 0.06 rad of the new lane for five control steps. Missing or old sensor data, or no free lane, stops the car.
+**Lane change.** It runs along the road, not along the car's own direction at the start, and good camera pictures keep correcting it. The car also learns how much unequal motors pull it to one side, and cancels that. The change ends after the planned distance, once the car is within 0.025 m and 0.06 rad of the new lane for five control steps; if it needs longer it slows down and keeps straightening. No camera or position for 0.5 s, no good distance reading for 0.3 s, or no free lane, stops the car.
+
+**Camera pictures.** One picture is 0.9 MB. `src/gazebo/config/fastdds.xml` gives ROS enough shared memory for whole pictures; without it about 4 in 10 were lost.
 
 **Finish.** The line is at x = 10 m. The car stops when its estimated axle reaches x = 10.55 m, so a small error in the estimated distance cannot leave its tail before the line. Task 2 also needs both lane changes finished.
 
@@ -112,7 +114,7 @@ At the Normal level, seeds 21 to 23, the car passed Task 2 in 3 of 3 runs. It pa
 |---|---|
 | Clean | Nothing: perfect sensors and motors |
 | Normal | Wheel sensors with 453.2 counts per turn, 0.5% wheel size error, gyro noise 0.001 rad/s and offset 0.003 rad/s, distance error of 4% (at least 1 cm), 3% missing distance readings |
-| Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m) and 15% missing readings |
+| Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m, 2 m otherwise) and 15% missing readings |
 
 **New noise (`noisy:=sensors`).** Normal is kind to the car: its camera is perfect, the gyro offset never moves, and the two wheel errors cancel in the distance. This option adds grain, blur, uneven light, lamp glare and a slightly turned camera to the picture itself, a slow drift to the gyro offset, a wheel size error shared by both wheels, and errors to the accelerometer. The wheel errors come from the seed. The values and their sources are at the top of `src/gazebo/scripts/sensor_errors.py`. Several are assumed, and none was measured on this car. The car passed Task 1 in 5 of 5 runs with it, and Task 2 in none of 5: the blur hides the lane beside it, so it stops at the first box. With half the blur it passed Task 2 in 4 of 5. An extra parameter file can change the blur: `camera_noise: {ros__parameters: {blur_px: 0.5}}`.
 

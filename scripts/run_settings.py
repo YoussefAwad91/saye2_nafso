@@ -75,7 +75,7 @@ class Setting:
 LANE, NOISY, ERRORS = 'lane_controller_node', ('Normal', 'New noise', 'Harsh'), 'Sensor errors'
 SETTINGS = [
     Setting(LANE, 'cruise_speed_mps', 'Car speed', 'm/s', .15, .5, .05,
-            'Higher: finishes sooner, but at 0.3 the car stopped after the first box in Task 2. Lower: calmer.', 'Main'),
+            'Higher: finishes sooner. At 0.4 it still passed Task 2 on Normal. Lower: calmer.', 'Main'),
     Setting(LANE, 'lateral_gain', 'Pull to the lane centre', 'strength', .5, 8, .5,
             'Higher: returns to the middle faster, but may weave. Lower: gentler, drifts further.', 'Main'),
     Setting('obstacle_detector_node', 'detection_range_m', 'Notices a box from', 'm', .5, 2.0, .1,

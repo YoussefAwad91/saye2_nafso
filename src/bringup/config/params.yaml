@@ -20,7 +20,7 @@ obstacle_detector_node:
   ros__parameters:
     range_topic: ultrasonic/range       # Ultrasonic range input.
     obstacle_info_topic: obstacle_info  # Published obstacle state.
-    detection_range_m: 1.2            # Report obstacles at or nearer than this distance. The swerve below needs 0.59 m to miss a box.
+    detection_range_m: 1.2            # Report obstacles at or nearer than this distance. The swerve below needs 0.59 m to miss a box (calculated).
 
 lane_controller_node:
   ros__parameters:

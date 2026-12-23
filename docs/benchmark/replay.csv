@@ -1,0 +1,325 @@
+experiment,quantity,level,part,method,runs,median,best,worst
+encoder and IMU,distance (cm),New noise,whole run,Encoder alone,10,5.115,2.129,8.039
+encoder and IMU,distance (cm),New noise,whole run,IMU alone,10,396.896,37.918,805.803
+encoder and IMU,distance (cm),New noise,whole run,"Both, trust encoder more",10,5.116,2.129,8.039
+encoder and IMU,distance (cm),New noise,whole run,"Both, trust IMU more",10,9.476,1.236,26.835
+encoder and IMU,heading (deg),New noise,whole run,Encoder alone,10,9.946,7.136,12.547
+encoder and IMU,heading (deg),New noise,whole run,IMU alone,10,0.600,0.220,1.389
+encoder and IMU,heading (deg),New noise,whole run,"Both, trust encoder more",10,9.709,6.928,12.244
+encoder and IMU,heading (deg),New noise,whole run,"Both, trust IMU more",10,0.602,0.222,1.420
+gyro and camera,heading (deg),New noise,whole run,Camera alone,10,4.378,0.236,9.661
+gyro and camera,sideways (cm),New noise,whole run,Camera alone,10,1.849,0.216,39.123
+gyro and camera,heading (deg),New noise,whole run,Gyro alone,10,0.600,0.220,1.389
+gyro and camera,sideways (cm),New noise,whole run,Gyro alone,10,3.185,1.857,8.391
+gyro and camera,heading (deg),New noise,whole run,"Both, every picture",10,1.427,0.140,2.619
+gyro and camera,sideways (cm),New noise,whole run,"Both, every picture",10,3.020,1.361,4.993
+gyro and camera,good pictures refused (%),New noise,whole run,"Both, every picture",10,0.000,0.000,0.000
+gyro and camera,heading (deg),New noise,whole run,"Both, ignore pictures far from the estimate",10,0.481,0.140,2.064
+gyro and camera,sideways (cm),New noise,whole run,"Both, ignore pictures far from the estimate",10,1.778,1.361,4.855
+gyro and camera,good pictures refused (%),New noise,whole run,"Both, ignore pictures far from the estimate",10,0.680,0.000,5.181
+gyro and camera,heading (deg),New noise,whole run,"Both, ignore sudden jumps",10,0.490,0.140,2.079
+gyro and camera,sideways (cm),New noise,whole run,"Both, ignore sudden jumps",10,1.855,1.361,4.757
+gyro and camera,good pictures refused (%),New noise,whole run,"Both, ignore sudden jumps",10,0.000,0.000,2.707
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,whole run,Gyro alone,10,4.036,3.031,5.283
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,whole run,Gyro alone,10,31.016,23.438,36.865
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,whole run,"Both, every picture",10,1.191,0.145,2.927
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,whole run,"Both, every picture",10,2.663,1.252,5.364
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),New noise,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,whole run,"Both, ignore pictures far from the estimate",10,0.851,0.145,3.512
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,whole run,"Both, ignore pictures far from the estimate",10,2.070,1.252,14.667
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore pictures far from the estimate",10,0.612,0.000,30.926
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,whole run,"Both, ignore sudden jumps",10,0.851,0.145,2.607
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,whole run,"Both, ignore sudden jumps",10,2.115,1.252,5.190
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore sudden jumps",10,0.000,0.000,2.707
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,whole run,Gyro alone,10,14.604,13.288,15.862
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,whole run,Gyro alone,10,105.876,96.719,112.658
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,whole run,"Both, every picture",10,1.921,0.467,4.002
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,whole run,"Both, every picture",10,2.843,0.357,6.248
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),New noise,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,whole run,"Both, ignore pictures far from the estimate",10,1.863,0.463,6.714
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,whole run,"Both, ignore pictures far from the estimate",10,2.843,0.357,24.161
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore pictures far from the estimate",10,0.570,0.000,37.677
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,whole run,"Both, ignore sudden jumps",10,1.852,0.467,6.344
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,whole run,"Both, ignore sudden jumps",10,2.843,0.357,21.136
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore sudden jumps",10,0.000,0.000,33.909
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,whole run,Gyro alone,10,43.683,42.610,46.094
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,whole run,Gyro alone,10,291.597,281.192,302.720
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,whole run,"Both, every picture",10,5.251,3.768,7.314
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,whole run,"Both, every picture",10,5.497,1.112,9.093
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),New noise,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,whole run,"Both, ignore pictures far from the estimate",10,37.182,35.441,40.368
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,whole run,"Both, ignore pictures far from the estimate",10,222.005,208.797,251.368
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore pictures far from the estimate",10,82.059,75.353,90.156
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,whole run,"Both, ignore sudden jumps",10,6.333,3.768,29.376
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,whole run,"Both, ignore sudden jumps",10,7.258,1.112,153.998
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),New noise,whole run,"Both, ignore sudden jumps",10,0.000,0.000,65.217
+with and without the filter,position (cm),New noise,whole run,No filter: wheel speed + wheel turning,10,69.781,51.486,91.037
+with and without the filter,heading (deg),New noise,whole run,No filter: wheel speed + wheel turning,10,9.949,7.138,12.550
+with and without the filter,position (cm),New noise,whole run,No filter: wheel speed + added-up gyro,10,7.665,3.494,8.644
+with and without the filter,heading (deg),New noise,whole run,No filter: wheel speed + added-up gyro,10,0.601,0.220,1.390
+with and without the filter,position (cm),New noise,whole run,"Filter, as the car drives now",10,7.848,3.857,8.767
+with and without the filter,heading (deg),New noise,whole run,"Filter, as the car drives now",10,0.602,0.222,1.420
+with and without the filter,position (cm),New noise,whole run,"Filter, as recorded in the run",10,7.856,4.058,8.799
+with and without the filter,heading (deg),New noise,whole run,"Filter, as recorded in the run",10,0.612,0.252,1.425
+encoder and IMU,distance (cm),Normal,whole run,Encoder alone,10,1.122,0.633,1.410
+encoder and IMU,distance (cm),Normal,whole run,IMU alone,10,418.457,135.589,695.907
+encoder and IMU,distance (cm),Normal,whole run,"Both, trust encoder more",10,1.121,0.633,1.409
+encoder and IMU,distance (cm),Normal,whole run,"Both, trust IMU more",10,9.800,1.991,17.110
+encoder and IMU,heading (deg),Normal,whole run,Encoder alone,10,19.375,19.202,19.627
+encoder and IMU,heading (deg),Normal,whole run,IMU alone,10,0.197,0.017,0.377
+encoder and IMU,heading (deg),Normal,whole run,"Both, trust encoder more",10,18.866,18.734,19.141
+encoder and IMU,heading (deg),Normal,whole run,"Both, trust IMU more",10,0.196,0.018,0.378
+gyro and camera,heading (deg),Normal,whole run,Camera alone,10,1.333,0.007,5.375
+gyro and camera,sideways (cm),Normal,whole run,Camera alone,10,1.322,0.008,34.041
+gyro and camera,heading (deg),Normal,whole run,Gyro alone,10,0.197,0.017,0.377
+gyro and camera,sideways (cm),Normal,whole run,Gyro alone,10,1.483,0.091,2.541
+gyro and camera,heading (deg),Normal,whole run,"Both, every picture",10,0.151,0.006,0.947
+gyro and camera,sideways (cm),Normal,whole run,"Both, every picture",10,0.226,0.006,1.381
+gyro and camera,good pictures refused (%),Normal,whole run,"Both, every picture",10,0.000,0.000,0.000
+gyro and camera,heading (deg),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.057,0.006,0.125
+gyro and camera,sideways (cm),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.153,0.006,0.544
+gyro and camera,good pictures refused (%),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.150,0.000,2.137
+gyro and camera,heading (deg),Normal,whole run,"Both, ignore sudden jumps",10,0.059,0.006,0.098
+gyro and camera,sideways (cm),Normal,whole run,"Both, ignore sudden jumps",10,0.169,0.006,0.356
+gyro and camera,good pictures refused (%),Normal,whole run,"Both, ignore sudden jumps",10,0.301,0.000,5.191
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,whole run,Gyro alone,10,4.402,4.064,4.642
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,whole run,Gyro alone,10,32.012,29.319,33.571
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,whole run,"Both, every picture",10,0.591,0.465,1.020
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,whole run,"Both, every picture",10,0.522,0.384,1.415
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),Normal,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.512,0.465,0.547
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.456,0.384,0.620
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.150,0.000,2.290
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,whole run,"Both, ignore sudden jumps",10,0.515,0.465,0.564
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,whole run,"Both, ignore sudden jumps",10,0.432,0.384,0.680
+"gyro and camera, gyro 0.003 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore sudden jumps",10,0.301,0.000,5.191
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,whole run,Gyro alone,10,14.629,14.253,15.141
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,whole run,Gyro alone,10,105.153,101.926,108.396
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,whole run,"Both, every picture",10,1.722,1.653,1.881
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,whole run,"Both, every picture",10,1.430,1.280,1.857
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),Normal,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,whole run,"Both, ignore pictures far from the estimate",10,1.699,1.653,1.756
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,whole run,"Both, ignore pictures far from the estimate",10,1.412,1.353,1.536
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore pictures far from the estimate",10,0.451,0.000,2.443
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,whole run,"Both, ignore sudden jumps",10,1.695,1.653,1.796
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,whole run,"Both, ignore sudden jumps",10,1.398,1.353,1.725
+"gyro and camera, gyro 0.01 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore sudden jumps",10,0.301,0.000,5.191
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,whole run,Gyro alone,10,44.133,43.140,45.137
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,whole run,Gyro alone,10,291.621,283.160,296.919
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,whole run,"Both, every picture",10,5.078,4.982,5.255
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,whole run,"Both, every picture",10,4.194,4.034,4.638
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),Normal,whole run,"Both, every picture",10,0.000,0.000,0.000
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,whole run,"Both, ignore pictures far from the estimate",10,38.102,36.527,38.909
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,whole run,"Both, ignore pictures far from the estimate",10,231.155,214.635,237.754
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore pictures far from the estimate",10,83.030,80.207,85.518
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,whole run,"Both, ignore sudden jumps",10,5.138,5.020,31.102
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,whole run,"Both, ignore sudden jumps",10,4.240,4.034,170.081
+"gyro and camera, gyro 0.03 rad/s off",good pictures refused (%),Normal,whole run,"Both, ignore sudden jumps",10,0.301,0.000,69.940
+with and without the filter,position (cm),Normal,whole run,No filter: wheel speed + wheel turning,10,139.184,137.453,141.968
+with and without the filter,heading (deg),Normal,whole run,No filter: wheel speed + wheel turning,10,19.381,19.208,19.634
+with and without the filter,position (cm),Normal,whole run,No filter: wheel speed + added-up gyro,10,1.768,1.190,2.745
+with and without the filter,heading (deg),Normal,whole run,No filter: wheel speed + added-up gyro,10,0.197,0.017,0.377
+with and without the filter,position (cm),Normal,whole run,"Filter, as the car drives now",10,1.505,0.736,2.608
+with and without the filter,heading (deg),Normal,whole run,"Filter, as the car drives now",10,0.196,0.018,0.378
+with and without the filter,position (cm),Normal,whole run,"Filter, as recorded in the run",10,1.517,0.534,2.579
+with and without the filter,heading (deg),Normal,whole run,"Filter, as recorded in the run",10,0.210,0.019,0.394
+encoder and IMU,distance (cm),Normal,following a lane,Encoder alone,5,1.146,0.634,1.377
+encoder and IMU,distance (cm),Normal,changing lane,Encoder alone,5,1.134,0.643,1.456
+encoder and IMU,distance (cm),Normal,following a lane,IMU alone,5,508.291,197.818,658.148
+encoder and IMU,distance (cm),Normal,changing lane,IMU alone,5,352.654,137.942,535.092
+encoder and IMU,distance (cm),Normal,following a lane,"Both, trust encoder more",5,1.145,0.633,1.376
+encoder and IMU,distance (cm),Normal,changing lane,"Both, trust encoder more",5,1.133,0.643,1.455
+encoder and IMU,distance (cm),Normal,following a lane,"Both, trust IMU more",5,12.634,4.523,13.056
+encoder and IMU,distance (cm),Normal,changing lane,"Both, trust IMU more",5,12.128,4.548,13.490
+encoder and IMU,heading (deg),Normal,following a lane,Encoder alone,5,20.180,19.916,20.422
+encoder and IMU,heading (deg),Normal,changing lane,Encoder alone,5,18.401,18.176,18.465
+encoder and IMU,heading (deg),Normal,following a lane,IMU alone,5,0.215,0.055,0.382
+encoder and IMU,heading (deg),Normal,changing lane,IMU alone,5,0.228,0.077,0.369
+encoder and IMU,heading (deg),Normal,following a lane,"Both, trust encoder more",5,19.617,19.431,19.917
+encoder and IMU,heading (deg),Normal,changing lane,"Both, trust encoder more",5,17.855,17.732,18.018
+encoder and IMU,heading (deg),Normal,following a lane,"Both, trust IMU more",5,0.214,0.043,0.383
+encoder and IMU,heading (deg),Normal,changing lane,"Both, trust IMU more",5,0.227,0.063,0.370
+gyro and camera,heading (deg),Normal,following a lane,Camera alone,5,0.048,0.041,0.107
+gyro and camera,heading (deg),Normal,changing lane,Camera alone,5,6.245,4.125,8.378
+gyro and camera,sideways (cm),Normal,following a lane,Camera alone,5,21.886,0.027,31.504
+gyro and camera,sideways (cm),Normal,changing lane,Camera alone,5,28.407,4.102,37.300
+gyro and camera,heading (deg),Normal,following a lane,Gyro alone,5,0.215,0.055,0.382
+gyro and camera,heading (deg),Normal,changing lane,Gyro alone,5,0.228,0.077,0.369
+gyro and camera,sideways (cm),Normal,following a lane,Gyro alone,5,1.854,0.273,2.834
+gyro and camera,sideways (cm),Normal,changing lane,Gyro alone,5,1.370,0.132,2.063
+gyro and camera,heading (deg),Normal,following a lane,"Both, every picture",5,0.036,0.021,0.049
+gyro and camera,heading (deg),Normal,changing lane,"Both, every picture",5,0.929,0.399,1.475
+gyro and camera,sideways (cm),Normal,following a lane,"Both, every picture",5,0.175,0.139,0.426
+gyro and camera,sideways (cm),Normal,changing lane,"Both, every picture",5,1.064,0.625,2.092
+gyro and camera,heading (deg),Normal,following a lane,"Both, ignore pictures far from the estimate",5,0.039,0.027,0.056
+gyro and camera,heading (deg),Normal,changing lane,"Both, ignore pictures far from the estimate",5,0.138,0.102,0.182
+gyro and camera,sideways (cm),Normal,following a lane,"Both, ignore pictures far from the estimate",5,0.112,0.103,0.212
+gyro and camera,sideways (cm),Normal,changing lane,"Both, ignore pictures far from the estimate",5,0.484,0.401,0.807
+gyro and camera,heading (deg),Normal,following a lane,"Both, ignore sudden jumps",5,0.030,0.026,0.056
+gyro and camera,heading (deg),Normal,changing lane,"Both, ignore sudden jumps",5,0.132,0.110,0.148
+gyro and camera,sideways (cm),Normal,following a lane,"Both, ignore sudden jumps",5,0.115,0.101,0.126
+gyro and camera,sideways (cm),Normal,changing lane,"Both, ignore sudden jumps",5,0.463,0.444,0.537
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,following a lane,Gyro alone,5,4.558,4.225,4.744
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,changing lane,Gyro alone,5,4.224,3.967,4.403
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,following a lane,Gyro alone,5,35.611,32.861,36.932
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,changing lane,Gyro alone,5,26.544,24.665,27.565
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,following a lane,"Both, every picture",5,0.479,0.449,0.525
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,changing lane,"Both, every picture",5,1.074,0.844,1.484
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,following a lane,"Both, every picture",5,0.440,0.331,0.533
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,changing lane,"Both, every picture",5,1.133,0.853,2.114
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,following a lane,"Both, ignore pictures far from the estimate",5,0.472,0.454,0.533
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,changing lane,"Both, ignore pictures far from the estimate",5,0.550,0.518,0.605
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore pictures far from the estimate",5,0.401,0.389,0.447
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore pictures far from the estimate",5,0.606,0.572,0.818
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,following a lane,"Both, ignore sudden jumps",5,0.476,0.452,0.513
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),Normal,changing lane,"Both, ignore sudden jumps",5,0.553,0.521,0.651
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore sudden jumps",5,0.396,0.375,0.476
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore sudden jumps",5,0.670,0.489,0.893
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,following a lane,Gyro alone,5,15.128,14.975,15.520
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,changing lane,Gyro alone,5,14.158,13.974,14.464
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,following a lane,Gyro alone,5,116.998,115.302,120.025
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,changing lane,Gyro alone,5,88.107,86.666,89.391
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,following a lane,"Both, every picture",5,1.623,1.591,1.683
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,changing lane,"Both, every picture",5,2.084,1.772,2.130
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,following a lane,"Both, every picture",5,1.327,1.244,1.479
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,changing lane,"Both, every picture",5,1.810,1.328,2.470
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,following a lane,"Both, ignore pictures far from the estimate",5,1.609,1.585,1.697
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,changing lane,"Both, ignore pictures far from the estimate",5,1.833,1.801,1.904
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore pictures far from the estimate",5,1.337,1.265,1.390
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore pictures far from the estimate",5,1.554,1.507,1.721
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,following a lane,"Both, ignore sudden jumps",5,1.620,1.589,1.680
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),Normal,changing lane,"Both, ignore sudden jumps",5,1.864,1.798,2.007
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore sudden jumps",5,1.314,1.256,1.428
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore sudden jumps",5,1.575,1.434,2.075
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,following a lane,Gyro alone,5,45.690,44.956,46.309
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,changing lane,Gyro alone,5,42.675,42.048,43.210
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,following a lane,Gyro alone,5,322.071,317.318,325.114
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,changing lane,Gyro alone,5,249.852,247.341,251.679
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,following a lane,"Both, every picture",5,4.884,4.773,5.006
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,changing lane,"Both, every picture",5,5.540,5.249,5.697
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,following a lane,"Both, every picture",5,3.981,3.712,4.214
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,changing lane,"Both, every picture",5,4.604,4.163,5.179
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,following a lane,"Both, ignore pictures far from the estimate",5,39.536,38.846,40.422
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,changing lane,"Both, ignore pictures far from the estimate",5,35.791,34.451,36.432
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore pictures far from the estimate",5,256.493,250.374,263.836
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore pictures far from the estimate",5,186.734,178.384,191.289
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,following a lane,"Both, ignore sudden jumps",5,14.455,4.774,33.249
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),Normal,changing lane,"Both, ignore sudden jumps",5,8.308,5.451,27.884
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,following a lane,"Both, ignore sudden jumps",5,44.265,3.747,195.147
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),Normal,changing lane,"Both, ignore sudden jumps",5,12.263,4.453,127.898
+with and without the filter,position (cm),Normal,following a lane,No filter: wheel speed + wheel turning,5,155.662,154.472,156.924
+with and without the filter,position (cm),Normal,changing lane,No filter: wheel speed + wheel turning,5,116.768,115.398,118.260
+with and without the filter,heading (deg),Normal,following a lane,No filter: wheel speed + wheel turning,5,20.187,19.923,20.429
+with and without the filter,heading (deg),Normal,changing lane,No filter: wheel speed + wheel turning,5,18.406,18.181,18.471
+with and without the filter,position (cm),Normal,following a lane,No filter: wheel speed + added-up gyro,5,1.957,1.231,3.006
+with and without the filter,position (cm),Normal,changing lane,No filter: wheel speed + added-up gyro,5,1.547,1.281,2.330
+with and without the filter,heading (deg),Normal,following a lane,No filter: wheel speed + added-up gyro,5,0.215,0.055,0.383
+with and without the filter,heading (deg),Normal,changing lane,No filter: wheel speed + added-up gyro,5,0.228,0.080,0.369
+with and without the filter,position (cm),Normal,following a lane,"Filter, as the car drives now",5,1.862,0.813,2.895
+with and without the filter,position (cm),Normal,changing lane,"Filter, as the car drives now",5,1.474,0.806,2.144
+with and without the filter,heading (deg),Normal,following a lane,"Filter, as the car drives now",5,0.214,0.043,0.383
+with and without the filter,heading (deg),Normal,changing lane,"Filter, as the car drives now",5,0.227,0.063,0.370
+with and without the filter,position (cm),Normal,following a lane,"Filter, as recorded in the run",5,1.871,0.648,2.877
+with and without the filter,position (cm),Normal,changing lane,"Filter, as recorded in the run",5,1.420,0.583,2.092
+with and without the filter,heading (deg),Normal,following a lane,"Filter, as recorded in the run",5,0.215,0.044,0.384
+with and without the filter,heading (deg),Normal,changing lane,"Filter, as recorded in the run",5,0.286,0.182,0.406
+encoder and IMU,distance (cm),New noise,following a lane,Encoder alone,5,5.421,2.218,7.973
+encoder and IMU,distance (cm),New noise,changing lane,Encoder alone,5,4.813,2.041,7.568
+encoder and IMU,distance (cm),New noise,following a lane,IMU alone,5,577.966,55.158,811.172
+encoder and IMU,distance (cm),New noise,changing lane,IMU alone,5,368.836,48.240,594.826
+encoder and IMU,distance (cm),New noise,following a lane,"Both, trust encoder more",5,5.422,2.217,7.973
+encoder and IMU,distance (cm),New noise,changing lane,"Both, trust encoder more",5,4.814,2.040,7.567
+encoder and IMU,distance (cm),New noise,following a lane,"Both, trust IMU more",5,11.838,2.438,26.731
+encoder and IMU,distance (cm),New noise,changing lane,"Both, trust IMU more",5,10.783,2.673,23.597
+encoder and IMU,heading (deg),New noise,following a lane,Encoder alone,5,10.055,7.421,13.150
+encoder and IMU,heading (deg),New noise,changing lane,Encoder alone,5,10.018,6.707,11.621
+encoder and IMU,heading (deg),New noise,following a lane,IMU alone,5,0.731,0.201,1.471
+encoder and IMU,heading (deg),New noise,changing lane,IMU alone,5,0.504,0.245,1.199
+encoder and IMU,heading (deg),New noise,following a lane,"Both, trust encoder more",5,9.808,7.208,12.832
+encoder and IMU,heading (deg),New noise,changing lane,"Both, trust encoder more",5,9.771,6.505,11.341
+encoder and IMU,heading (deg),New noise,following a lane,"Both, trust IMU more",5,0.733,0.202,1.502
+encoder and IMU,heading (deg),New noise,changing lane,"Both, trust IMU more",5,0.505,0.246,1.225
+gyro and camera,heading (deg),New noise,following a lane,Camera alone,5,4.363,1.830,8.911
+gyro and camera,heading (deg),New noise,changing lane,Camera alone,5,9.933,7.290,13.239
+gyro and camera,sideways (cm),New noise,following a lane,Camera alone,5,23.052,1.236,38.881
+gyro and camera,sideways (cm),New noise,changing lane,Camera alone,5,22.723,3.692,39.451
+gyro and camera,heading (deg),New noise,following a lane,Gyro alone,5,0.731,0.201,1.471
+gyro and camera,heading (deg),New noise,changing lane,Gyro alone,5,0.504,0.245,1.199
+gyro and camera,sideways (cm),New noise,following a lane,Gyro alone,5,3.579,2.000,9.119
+gyro and camera,sideways (cm),New noise,changing lane,Gyro alone,5,2.691,1.607,5.778
+gyro and camera,heading (deg),New noise,following a lane,"Both, every picture",5,2.007,0.903,2.502
+gyro and camera,heading (deg),New noise,changing lane,"Both, every picture",5,1.698,1.150,3.276
+gyro and camera,sideways (cm),New noise,following a lane,"Both, every picture",5,3.595,1.482,4.985
+gyro and camera,sideways (cm),New noise,changing lane,"Both, every picture",5,3.021,2.294,5.439
+gyro and camera,heading (deg),New noise,following a lane,"Both, ignore pictures far from the estimate",5,0.497,0.158,2.059
+gyro and camera,heading (deg),New noise,changing lane,"Both, ignore pictures far from the estimate",5,0.539,0.286,2.043
+gyro and camera,sideways (cm),New noise,following a lane,"Both, ignore pictures far from the estimate",5,1.854,1.501,4.419
+gyro and camera,sideways (cm),New noise,changing lane,"Both, ignore pictures far from the estimate",5,1.944,1.678,5.390
+gyro and camera,heading (deg),New noise,following a lane,"Both, ignore sudden jumps",5,0.507,0.165,2.076
+gyro and camera,heading (deg),New noise,changing lane,"Both, ignore sudden jumps",5,0.563,0.329,2.082
+gyro and camera,sideways (cm),New noise,following a lane,"Both, ignore sudden jumps",5,1.850,1.588,4.409
+gyro and camera,sideways (cm),New noise,changing lane,"Both, ignore sudden jumps",5,2.031,1.650,5.192
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,following a lane,Gyro alone,5,4.128,3.180,5.565
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,changing lane,Gyro alone,5,3.910,3.086,4.875
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,following a lane,Gyro alone,5,34.349,26.977,41.691
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,changing lane,Gyro alone,5,25.415,20.787,29.071
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,following a lane,"Both, every picture",5,1.807,0.950,2.972
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,changing lane,"Both, every picture",5,1.612,1.314,3.589
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,following a lane,"Both, every picture",5,3.341,1.824,5.360
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,changing lane,"Both, every picture",5,2.796,2.586,5.801
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,following a lane,"Both, ignore pictures far from the estimate",5,0.835,0.159,3.783
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,changing lane,"Both, ignore pictures far from the estimate",5,0.840,0.166,3.108
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore pictures far from the estimate",5,1.996,1.498,17.774
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore pictures far from the estimate",5,2.256,1.583,8.861
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,following a lane,"Both, ignore sudden jumps",5,0.840,0.165,2.564
+"gyro and camera, gyro 0.003 rad/s off",heading (deg),New noise,changing lane,"Both, ignore sudden jumps",5,0.780,0.214,2.663
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore sudden jumps",5,2.060,1.502,4.808
+"gyro and camera, gyro 0.003 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore sudden jumps",5,2.351,1.732,5.667
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,following a lane,Gyro alone,5,15.226,13.952,16.558
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,changing lane,Gyro alone,5,14.086,13.011,14.866
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,following a lane,Gyro alone,5,118.280,110.411,126.654
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,changing lane,Gyro alone,5,87.750,82.460,90.290
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,following a lane,"Both, every picture",5,1.881,0.694,4.091
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,changing lane,"Both, every picture",5,2.231,1.798,4.522
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,following a lane,"Both, every picture",5,2.837,1.716,6.246
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,changing lane,"Both, every picture",5,3.339,2.122,6.797
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,following a lane,"Both, ignore pictures far from the estimate",5,1.758,0.405,7.577
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,changing lane,"Both, ignore pictures far from the estimate",5,2.142,0.536,5.326
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore pictures far from the estimate",5,2.842,0.754,29.915
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore pictures far from the estimate",5,3.475,0.945,12.727
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,following a lane,"Both, ignore sudden jumps",5,1.765,0.390,7.206
+"gyro and camera, gyro 0.01 rad/s off",heading (deg),New noise,changing lane,"Both, ignore sudden jumps",5,2.089,0.579,4.943
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore sudden jumps",5,2.934,0.787,26.356
+"gyro and camera, gyro 0.01 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore sudden jumps",5,3.439,1.264,10.522
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,following a lane,Gyro alone,5,45.295,44.405,47.974
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,changing lane,Gyro alone,5,42.014,41.386,43.416
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,following a lane,Gyro alone,5,320.318,313.230,335.102
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,changing lane,Gyro alone,5,246.042,244.873,251.767
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,following a lane,"Both, every picture",5,4.800,3.593,7.332
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,changing lane,"Both, every picture",5,5.681,4.784,7.832
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,following a lane,"Both, every picture",5,5.266,2.330,8.897
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,changing lane,"Both, every picture",5,5.905,2.903,9.703
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,following a lane,"Both, ignore pictures far from the estimate",5,38.967,37.090,41.994
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,changing lane,"Both, ignore pictures far from the estimate",5,33.550,32.912,36.818
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore pictures far from the estimate",5,247.141,233.512,277.217
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore pictures far from the estimate",5,173.459,166.746,195.980
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,following a lane,"Both, ignore sudden jumps",5,14.826,4.268,31.982
+"gyro and camera, gyro 0.03 rad/s off",heading (deg),New noise,changing lane,"Both, ignore sudden jumps",5,8.594,4.539,25.383
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,following a lane,"Both, ignore sudden jumps",5,47.367,2.083,179.853
+"gyro and camera, gyro 0.03 rad/s off",sideways (cm),New noise,changing lane,"Both, ignore sudden jumps",5,14.176,2.648,109.123
+with and without the filter,position (cm),New noise,following a lane,No filter: wheel speed + wheel turning,5,77.032,58.720,100.033
+with and without the filter,position (cm),New noise,changing lane,No filter: wheel speed + wheel turning,5,55.148,44.561,76.187
+with and without the filter,heading (deg),New noise,following a lane,No filter: wheel speed + wheel turning,5,10.057,7.423,13.153
+with and without the filter,heading (deg),New noise,changing lane,No filter: wheel speed + wheel turning,5,10.021,6.707,11.625
+with and without the filter,position (cm),New noise,following a lane,No filter: wheel speed + added-up gyro,5,8.183,3.706,9.304
+with and without the filter,position (cm),New noise,changing lane,No filter: wheel speed + added-up gyro,5,6.089,3.208,7.864
+with and without the filter,heading (deg),New noise,following a lane,No filter: wheel speed + added-up gyro,5,0.732,0.200,1.471
+with and without the filter,heading (deg),New noise,changing lane,No filter: wheel speed + added-up gyro,5,0.504,0.244,1.198
+with and without the filter,position (cm),New noise,following a lane,"Filter, as the car drives now",5,8.187,4.018,9.487
+with and without the filter,position (cm),New noise,changing lane,"Filter, as the car drives now",5,6.132,3.617,7.419
+with and without the filter,heading (deg),New noise,following a lane,"Filter, as the car drives now",5,0.733,0.202,1.502
+with and without the filter,heading (deg),New noise,changing lane,"Filter, as the car drives now",5,0.505,0.246,1.225
+with and without the filter,position (cm),New noise,following a lane,"Filter, as recorded in the run",5,8.066,4.203,9.493
+with and without the filter,position (cm),New noise,changing lane,"Filter, as recorded in the run",5,6.082,3.843,7.234
+with and without the filter,heading (deg),New noise,following a lane,"Filter, as recorded in the run",5,0.737,0.208,1.504
+with and without the filter,heading (deg),New noise,changing lane,"Filter, as recorded in the run",5,0.536,0.304,1.250

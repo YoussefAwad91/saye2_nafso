@@ -7,6 +7,8 @@ A small car with two driven rear wheels and a front caster follows black tape us
 
 Everything here is tested in simulation only. The real car has not been tested with these settings.
 
+**New here? Read the [guide](docs/Guide.md)** ([PDF](docs/Guide.pdf)). It explains the simulation, the noise, the comparisons and the results in about ten minutes. There is also a [one-page sheet of questions and answers](docs/Questions%20and%20answers.pdf).
+
 ## Start
 
 Needs Ubuntu 24.04 (or WSL Ubuntu-24.04), ROS 2 Jazzy and Gazebo Harmonic. There are two ways to start, and they open the same thing:
@@ -20,11 +22,11 @@ bash start.sh
 
 Either one builds the workspace and opens the settings window, RViz with the car's camera picture, and Gazebo. **The car stands still until you press Start car.**
 
-1. Pick the task and how hard the run should be: **Clean**, **Normal** or **Harsh**.
+1. Pick the task and how hard the run should be: **Clean**, **Normal**, **New noise** or **Harsh**. Pick the floor too: **Plain** or **Corridor**.
 2. Change any setting you like. Each one says what a higher or lower value does, and refuses values that make no sense.
 3. Press **Start car**. If you changed something, the simulator opens again with your settings first, which takes about 10 seconds.
 4. **Stop car** freezes the car where it is and **Continue** lets it go on. **End run** closes the simulator and shows what was recorded.
-5. Read the result and the plots when the run ends. Closing the window closes everything.
+5. Read the result and the plots when the run ends. **Compare** shows our recorded sensor comparison. Closing the window closes everything.
 
 **Show RViz and Gazebo** swaps to the half-and-half view: RViz with the camera on the left, Gazebo on the right, and a strip below with **Back to the settings**, Start car and Stop car. Alt+Tab works too. The button is grey until both have opened. This placing needs X11, which WSL has.
 
@@ -44,7 +46,7 @@ bash start.sh task:=2 camera:=false rviz:=false
 bash start.sh task:=2 headless:=true noisy:=true seed:=21
 ```
 
-`noisy` is `false` (Clean), `true` (Normal) or `harsh`. `extra_params:=/full/path/file.yaml` adds a ROS parameter file on top of `src/gazebo/config/sim_params.yaml`. `headless:=true` opens no viewers. Ctrl+C stops everything.
+`noisy` is `false` (Clean), `true` (Normal), `sensors` (New noise: errors on every sensor) or `harsh`. `extra_params:=/full/path/file.yaml` adds a ROS parameter file on top of `src/gazebo/config/sim_params.yaml`. `headless:=true` opens no viewers. Ctrl+C stops everything.
 
 First-time setup, after installing ROS and Gazebo:
 
@@ -112,6 +114,8 @@ At the Normal level, seeds 21 to 23, the car passed Task 2 in 3 of 3 runs. It pa
 | Normal | Wheel sensors with 453.2 counts per turn, 0.5% wheel size error, gyro noise 0.001 rad/s and offset 0.003 rad/s, distance error of 4% (at least 1 cm), 3% missing distance readings |
 | Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m) and 15% missing readings |
 
+**New noise (`noisy:=sensors`).** Normal is kind to the car: its camera is perfect, the gyro offset never moves, and the two wheel errors cancel in the distance. This option adds grain, blur, uneven light, lamp glare and a slightly turned camera to the picture itself, a slow drift to the gyro offset, a wheel size error shared by both wheels, and errors to the accelerometer. The wheel errors come from the seed. The values and their sources are at the top of `src/gazebo/scripts/sensor_errors.py`. Several are assumed, and none was measured on this car. The car passed Task 1 in 5 of 5 runs with it, and Task 2 in none of 5: the blur hides the lane beside it, so it stops at the first box. With half the blur it passed Task 2 in 4 of 5. An extra parameter file can change the blur: `camera_noise: {ros__parameters: {blur_px: 0.5}}`.
+
 **The car does not pass Harsh yet.** Out of 12 runs it passed 1 of 6 in Task 1 and none of 6 in Task 2, and once it touched a box. Slipping, unequal wheels and late commands together push it over the tape, or stop it settling after a lane change. At the Normal level it passed all 5 Task 2 runs.
 
 The same seed repeats the same errors. These levels are chosen scenarios, not measurements of the real car. The filter only knows the wheels and the gyro, so its position slowly drifts, and wheel slip makes it think the car went further than it did.
@@ -127,6 +131,18 @@ python3 scripts/turn_distance.py          # a calculation: how close a box may b
 ```
 
 `scripts/score_tuning.py` holds the pass rules. A run passes only if the whole car is past the line and stays stopped, never touches a box or crosses an outer tape, finishes both lane changes, was never stopped by hand, uses exactly the settings it was given, and every program runs and closes without an error. Clearances are checked between the recorded positions too. `scripts/tune_simulation.py` searches the lane-change settings, one simulation at a time.
+
+## Compare the sensors
+
+```bash
+python3 scripts/benchmark_sensors.py results/benchmark results/many
+```
+
+The [guide](docs/Guide.md#8-how-to-repeat-the-tests) lists the exact commands for our comparison. The results are in `docs/benchmark`.
+
+This replays recorded runs through each method and compares it with the true path: the encoder and IMU alone and together, the gyro and camera alone and together, and driving with and without the filter. It writes one table and a few plots, and it never changes how the car drives.
+
+To drive on the wheels alone, for comparison, set `localization_node: {ros__parameters: {position_from: wheels}}` in an extra parameter file. The default is `filter`.
 
 ## Tests
 

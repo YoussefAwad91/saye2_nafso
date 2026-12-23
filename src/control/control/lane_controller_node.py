@@ -22,6 +22,7 @@ from control.trajectory import (
     lane_follow_speed,
     obstacle_avoidance_reference,
     rate_limited_angular_speed,
+    slow_for_turn,
 )
 
 
@@ -302,7 +303,8 @@ class LaneControllerNode(Node):
                 return
             if angular_speed is not None:
                 command.linear.x = self._speed_feedback(self.change_speed)
-                command.angular.z = self._limit_angular_speed(angular_speed)
+                command.angular.z = self._limit_angular_speed(
+                    angular_speed, self.change_speed)
                 self.publisher.publish(command)
                 return
 
@@ -345,7 +347,7 @@ class LaneControllerNode(Node):
             self.max_lane_follow_angular_speed,
         )
         command.linear.x = self._speed_feedback(lane_speed)
-        command.angular.z = self._limit_angular_speed(angular_speed)
+        command.angular.z = self._limit_angular_speed(angular_speed, lane_speed)
         self.publisher.publish(command)
 
     def _speed_feedback(self, reference):
@@ -414,6 +416,8 @@ class LaneControllerNode(Node):
                 self.change_speed,
             )
         )
+        self.change_speed, angular_speed = slow_for_turn(
+            self.change_speed, angular_speed, self.max_angular_speed)
         return angular_speed
 
     def _reference_curvature(self, progress, lateral_shift, clearance_shift):
@@ -435,7 +439,7 @@ class LaneControllerNode(Node):
         message.data = active
         self.lane_change_active_publisher.publish(message)
 
-    def _limit_angular_speed(self, angular_speed):
+    def _limit_angular_speed(self, angular_speed, speed):
         # Learn only while driving: after a stop the last command was zero.
         moving = self.odometry.twist.twist
         if self.last_angular_speed:
@@ -448,7 +452,7 @@ class LaneControllerNode(Node):
         wanted_turn = max(-self.max_angular_speed,
                           min(self.max_angular_speed, angular_speed))
         self.last_angular_speed = rate_limited_angular_speed(
-            self.trim.correct(wanted_turn, self.cruise_speed),
+            self.trim.correct(wanted_turn, speed),
             self.last_angular_speed,
             self.max_angular_speed + self.trim.limit * self.cruise_speed,
             self.max_angular_acceleration,

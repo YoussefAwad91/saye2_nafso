@@ -3,6 +3,7 @@
 import math
 
 from control.road_frame import RoadFrame, TurnTrim
+from control.trajectory import slow_for_turn
 import pytest
 
 
@@ -90,3 +91,11 @@ def test_commands_from_before_a_stop_are_not_used():
     trim.restart()
     trim.learn(0.0, 0.0, 0.25, 0.05)
     assert trim.per_metre == pytest.approx(0.0, abs=1e-9)
+
+
+def test_a_sharp_turn_slows_the_car_and_keeps_the_path():
+    assert slow_for_turn(0.25, 0.5, 0.6) == (0.25, 0.5)
+    speed, turn = slow_for_turn(0.25, -0.8, 0.6)
+    assert turn == pytest.approx(-0.6)
+    assert turn / speed == pytest.approx(-0.8 / 0.25)
+    assert slow_for_turn(0.25, 5.0, 0.6)[0] == pytest.approx(0.125)      # never crawls

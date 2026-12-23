@@ -84,6 +84,22 @@ def obstacle_avoidance_reference(progress_m, lateral_shift_m,
     return lateral_position, math.atan(slope)
 
 
+def slow_for_turn(speed_mps, turn_rps, max_turn_rps, min_ratio=0.5):
+    """Slow down when a turn is sharper than allowed, so the car keeps to its path.
+
+    Speed and turning shrink together, which leaves the shape of the path unchanged.
+    """
+    values = (speed_mps, turn_rps, max_turn_rps, min_ratio)
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError('speed and turning values must be finite')
+    if max_turn_rps <= 0.0 or not 0.0 < min_ratio <= 1.0:
+        raise ValueError('turning limit and smallest ratio must be positive')
+    if abs(turn_rps) <= max_turn_rps:
+        return speed_mps, turn_rps
+    ratio = max(min_ratio, max_turn_rps / abs(turn_rps))
+    return speed_mps * ratio, turn_rps * ratio
+
+
 def lane_change_heading_gain(progress_m, obstacle_pass_distance_m,
                              total_length_m, lane_change_gain,
                              lane_follow_gain):

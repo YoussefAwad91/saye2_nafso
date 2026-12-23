@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 NORMAL = yaml.safe_load((ROOT / 'src/gazebo/config/sim_params.yaml').read_text())
 NOISE = {'Clean': ('false', 'Perfect sensors and motors.'),
          'Normal': ('true', 'Small sensor errors, like the real car on a good day.'),
-         'New noise': ('sensors', 'Normal, plus errors on the wheels, the gyro and the camera picture. The car passes Task 1 with this. It does not pass Task 2: it stops at the first box.'),
-         'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera. The car does not pass this yet.')}
+         'New noise': ('sensors', 'Normal, plus errors on the wheels, the gyro and the camera picture. The car passes both tasks with this.'),
+         'Harsh': ('harsh', 'Adds slipping wheels, unequal motors, late commands and a slow camera. The car passes, but sometimes with less than 1 cm to the tape.')}
 
 CORRIDOR = yaml.safe_load((ROOT / 'src/gazebo/config/corridor_params.yaml').read_text())
 TAPE = [part['lane_detector_node']['ros__parameters']['black_threshold'] for part in (NORMAL, CORRIDOR)]
 FLOORS = {'Plain': ('plain', f'Light grey floor. Grey {TAPE[0]} and darker counts as tape.'),
-          'Corridor': ('corridor', f'Looks like the real corridor. Its floor is dark, so the tape limit is {TAPE[1]} here, not {TAPE[0]}. At Normal the car passed both tasks here, three seeds each.')}
+          'Corridor': ('corridor', f'Looks like the real corridor. Its floor is dark, so the tape limit is {TAPE[1]} here, not {TAPE[0]}. The car passed both tasks here, up to Harsh.')}
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,7 @@ SETTINGS = [
     Setting(LANE, 'lane_change_heading_gain', 'Pull to the swerve path', 'strength', 2, 10, .5,
             'Higher: follows the planned swerve more tightly. Lower: cuts the curve.', 'Driving', (2,)),
     Setting(LANE, 'lane_change_length_m', 'Length of the swerve', 'm', 1.7, 2.5, .1,
-            'Higher: settles into the new lane over a longer distance. Lower: settles sooner.', 'Driving', (2,)),
+            'Higher: settles into the new lane over a longer distance. Lower: settles sooner, but at 1.7 it came within 0.4 cm of the outer tape.', 'Driving', (2,)),
     Setting('sensor_noise_adapter', 'seed', 'Random pattern', 'number', 0, 99999, 1,
             'The same number repeats the same errors. Another number gives different ones.', ERRORS, noise=NOISY, whole=True),
     Setting('sensor_noise_adapter', 'encoder_cpr', 'Wheel sensor detail', 'counts per turn', 50, 2000, 50,

@@ -106,7 +106,7 @@ The colours follow a photo. The width, lamp spacing and lamp strength are estima
 
 The lane detector counts grey 70 and below as tape (`black_threshold` in `sim_params.yaml`). This floor is about that dark, so the car would mistake floor for tape. With this floor the limit is therefore 35 (`corridor_params.yaml`), and nothing else changes.
 
-At the Normal level, seeds 21 to 23, the car passed Task 2 in 3 of 3 runs. It passed Task 1 with all three seeds, one of them on the second try: the first time the car never started, because the computer was busy compiling and the position filter got no readings. The other levels are not tested on this floor. The right limit for the real car depends on its own camera, so set it from a picture taken by that camera in the corridor.
+The car passed Task 2 here with every seed driven: 5 at Normal, 7 with New noise and 7 at Harsh. Task 1 was driven once at each level and passed. The right limit for the real car depends on its own camera, so set it from a picture taken by that camera in the corridor.
 
 ## Difficulty levels
 
@@ -116,9 +116,9 @@ At the Normal level, seeds 21 to 23, the car passed Task 2 in 3 of 3 runs. It pa
 | Normal | Wheel sensors with 453.2 counts per turn, 0.5% wheel size error, gyro noise 0.001 rad/s and offset 0.003 rad/s, distance error of 4% (at least 1 cm), 3% missing distance readings |
 | Harsh | Normal, plus slipping wheels, motors up to 6% unequal, commands 0.1–0.3 s late, camera at 10–15 frames per second, shorter distance range (0.7–0.8 m, 2 m otherwise) and 15% missing readings |
 
-**New noise (`noisy:=sensors`).** Normal is kind to the car: its camera is perfect, the gyro offset never moves, and the two wheel errors cancel in the distance. This option adds grain, blur, uneven light, lamp glare and a slightly turned camera to the picture itself, a slow drift to the gyro offset, a wheel size error shared by both wheels, and errors to the accelerometer. The wheel errors come from the seed. The values and their sources are at the top of `src/gazebo/scripts/sensor_errors.py`. Several are assumed, and none was measured on this car. The car passed Task 1 in 5 of 5 runs with it, and Task 2 in none of 5: the blur hides the lane beside it, so it stops at the first box. With half the blur it passed Task 2 in 4 of 5. An extra parameter file can change the blur: `camera_noise: {ros__parameters: {blur_px: 0.5}}`.
+**New noise (`noisy:=sensors`).** Normal is kind to the car: its camera is perfect, the gyro offset never moves, and the two wheel errors cancel in the distance. This option adds grain, blur, uneven light, lamp glare and a slightly turned camera to the picture itself, a slow drift to the gyro offset, a wheel size error shared by both wheels, and errors to the accelerometer. The wheel errors come from the seed. The values and their sources are at the top of `src/gazebo/scripts/sensor_errors.py`. Several are assumed, and none was measured on this car. The car passed both tasks in 5 of 5 runs with it. An extra parameter file can change the blur: `camera_noise: {ros__parameters: {blur_px: 0.5}}`.
 
-**The car does not pass Harsh yet.** With the driving code here, it passed 1 of 6 in Task 1 and none of 6 in Task 2. Five new seeds (31 to 35) gave 2 of 5 and none of 5. In these 22 runs it touched a box twice. Slipping, unequal wheels and late commands together push it over the tape, or stop it settling after a lane change. At the Normal level it passed all 5 Task 2 runs.
+**Harsh passes, with little room.** Seeds 21 to 25 passed 5 of 5 in both tasks. The closest one kept 0.5 cm to the outer tape. The earlier steering passed 3 of 11 in Task 1 and none of 11 in Task 2, partly because the simulator lost about 4 in 10 camera pictures.
 
 The same seed repeats the same errors. These levels are chosen scenarios, not measurements of the real car. The filter only knows the wheels and the gyro, so its position slowly drifts, and wheel slip makes it think the car went further than it did.
 

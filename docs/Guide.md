@@ -162,40 +162,42 @@ The replay never drives the car. Mixing the camera with the gyro exists only the
 
 *Normal noise. Shorter bars are better, except for runs passed.*
 
-The error is the typical error over a run (RMS), and we show the middle one of 10 runs. With New noise, the Task 2 recordings have half the camera blur, because the car does not finish with all of it.
+The error is the typical error over a run (RMS), and we show the middle one of 10 runs.
 
 | | Normal | New noise | In one sentence |
 |---|---|---|---|
-| Distance, wheels alone | 1.1 cm | 5.1 cm | Use the wheels for distance |
-| Distance, IMU alone | 4.2 m | 4.0 m | Useless alone, partly because Gazebo's car shakes |
+| Distance, wheels alone | 0.6 cm | 6.1 cm | Use the wheels for distance |
+| Distance, IMU alone | 1.5 m | 2.2 m | Useless alone, partly because Gazebo's car shakes |
 | Heading, wheels alone | 19° | 10° | The wheels drift away |
-| Heading, gyro alone | 0.2° | 0.6° | Use the gyro for heading |
-| Heading, gyro and camera, ignoring sudden jumps | 0.06° | 0.5° | Better on Normal, no real help with New noise |
-| Position, wheels alone | 1.4 m | 0.7 m | Not good enough to change lane |
-| Position, wheels and gyro added up | 1.8 cm | 7.7 cm | The gyro makes the difference |
-| Position, the filter | 1.5 cm | 7.8 cm | About the same as adding up |
+| Heading, gyro alone | 0.2° | 0.5° | Use the gyro for heading |
+| Heading, gyro and camera, ignoring sudden jumps | 0.05° | 0.5° | Better on Normal, no real help with New noise |
+| Position, wheels alone | 1.4 m | 0.7 m | The car doesn't know where it is |
+| Position, wheels and gyro added up | 1.6 cm | 7.8 cm | The gyro makes the difference |
+| Position, the filter | 1.3 cm | 7.7 cm | About the same as adding up |
 
 And the driving:
 
 | Runs passed | With the filter | Wheels alone |
 |---|---|---|
-| Task 1, Normal | 5 of 5 | 5 of 5, because the camera steers |
+| Task 1, Normal | 5 of 5 | 5 of 5 |
 | Task 1, New noise | 5 of 5 | 5 of 5 |
-| Task 2, Normal | **5 of 5** | **0 of 5**, always over the outer tape |
-| Task 2, New noise with half the blur (0.5 pixel) | 4 of 5 | 0 of 5 |
-| Task 2, New noise | **0 of 5**, stops at the first box | Not driven |
+| Task 1, Harsh | 5 of 5 | Not driven |
+| Task 2, Normal | 5 of 5 | 5 of 5 |
+| Task 2, New noise | 5 of 5 | 5 of 5 |
+| Task 2, Harsh | 5 of 5 | Not driven |
 
-In Task 1 with New noise, seed 21 was driven again, with and without the gyro. The simulator did not close properly the first time.
+**Why does the car pass without the gyro?** Because the camera keeps correcting it, also while it changes lane. The gyro still decides how well the car knows its position. Without it, the car stopped about 0.7 m further on than with it at Normal. With New noise it also left less room in two of the five Task 2 runs: 0.6 cm to a box instead of 9.2 cm, and 2.4 cm instead of 4.4 cm.
+
+**An earlier version did much worse, and it taught us the most.** It lost about 4 in 10 camera pictures, because one picture was larger than the memory ROS had for it. It also steered lane changes without the camera. It passed Task 2 in 5 of 5 at Normal, but in none of 5 with New noise and none of 11 at Harsh. On the wheels alone it crossed the outer tape in all 5 Normal runs of Task 2.
 
 **What didn't work, or didn't help:**
 
 - **Trusting the IMU more for distance** was worse than the wheels alone in 17 of 20 runs.
-- **The camera with New noise** made the heading worse in 7 of 10 runs. A camera fitted slightly crooked is wrong the whole way.
-- **The filter is not more accurate** than simply adding up the gyro. It still earns its place: it puts late readings in order and says how unsure it is.
-- **Task 2 with New noise** fails. The picture is too blurred to see the lane beside the car, so the car stops safely at the first box.
-- **Harsh** is not reliable. With the driving code in this project, the car passed 1 of 6 in Task 1 and none of 6 in Task 2. We then tried five new seeds: 2 of 5 in Task 1 and none of 5 in Task 2. Slipping, unequal wheels and late commands together push it over the tape, or it can't settle after a lane change and stops.
+- **The camera with New noise** made the heading worse in 8 of 10 runs. A camera fitted slightly crooked is wrong the whole way.
+- **The filter is not much more accurate** than simply adding up the gyro. It still earns its place: it puts late readings in order and says how unsure it is.
+- **Harsh passes with little room.** The closest run kept 0.5 cm to the outer tape.
 
-**The corridor floor.** With its own limit for what counts as tape, the car passed both tasks there at Normal, three seeds each. One Task 1 run had to be repeated: the car never started, because the computer was busy with something else.
+**The corridor floor.** With its own limit for what counts as tape, the car passed every run there: 19 in Task 2, from Normal to Harsh, and one at each level in Task 1.
 
 So the lesson is to trust each sensor for what it does well: the wheels for distance, the gyro for turning, the camera for the lane.
 
@@ -204,7 +206,7 @@ So the lesson is to trust each sensor for what it does well: the wheels for dist
 - **The real car has not driven with this software.** Everything here is from the simulation.
 - **None of the noise values was measured on our car.** They come from papers, datasheets and our own judgement.
 - **The simulated floor is perfectly flat.** The real one isn't.
-- **The filter is too sure of itself with New noise.** The true position should be inside its uncertainty oval about 86% of the time. It was inside 13% of the time.
+- **The filter is too sure of itself.** The true position should be inside its uncertainty oval about 86% of the time. In the middle run it was inside 7% of the time with New noise and 2% at Harsh. The car does not steer by that number.
 - **The corridor floor is made from one photo.** Its colours are close, but the lamps and widths are estimates.
 
 Measure these on the real car first, in this order:
@@ -225,7 +227,7 @@ source ~/ros2_ws/install/setup.bash     # or ~/.cache/autonomous_project_ws/inst
 # Drive both tasks, Normal and New noise, five seeds. One run takes one to two minutes.
 python3 scripts/run_many.py results/many --tasks 1 2 --noise true sensors --seeds 21 22 23 24 25
 
-# The same on the wheels alone, or with half the blur
+# The same on the wheels alone, or with half the camera blur
 python3 scripts/run_many.py results/wheels --tasks 1 2 --noise true --extra-params docs/settings/wheels-only.yaml
 python3 scripts/run_many.py results/half-blur --tasks 2 --noise sensors --extra-params docs/settings/half-blur.yaml
 
@@ -233,7 +235,7 @@ python3 scripts/run_many.py results/half-blur --tasks 2 --noise sensors --extra-
 python3 scripts/run_many.py results/corridor --tasks 1 2 --noise true --floor corridor
 
 # Replay finished runs through every method
-python3 scripts/benchmark_sensors.py results/benchmark results/many results/half-blur
+python3 scripts/benchmark_sensors.py results/benchmark results/many
 ```
 
 The replay leaves out runs that did not finish, and tells you which.

@@ -203,9 +203,9 @@ def draw_tof(ax, run, tab, cfg, window=None):
     t, front = tab['time_s'][keep], front[keep]
     seen = np.array([(a, b) for a, b, _ in run.range if b is not None and math.isfinite(b) and (not window or a >= window[0])], float).reshape(-1, 2)
     mattered, others = ([a for a in times if not window or a >= window[0]] for times in missing_readings(run, tab, cfg))
-    ax.plot(t, front, color=TRUE, lw=1.8, label='True distance, from Gazebo')
-    ax.plot(seen[:, 0], seen[:, 1], 'o', ms=5, color=FILTER, label='What the sensor reads')
-    ax.vlines(mattered, 0, .25, color=MISSING, lw=3, label=f'Missing reading that mattered: {len(mattered)}')
+    ax.plot(t, front, color=TRUE, lw=1.8, label='True, from Gazebo')
+    ax.plot(seen[:, 0], seen[:, 1], 'o', ms=5, color=FILTER, label='Sensor')
+    ax.vlines(mattered, 0, .25, color=MISSING, lw=3, label=f'Missing, mattered: {len(mattered)}')
     clear = np.isnan(front)
     start, end = (window if window else (t[0], t[-1])) if len(t) else (0, 1)
     edges = np.flatnonzero(np.diff(np.concatenate([[False], clear, [False]]).astype(int)))

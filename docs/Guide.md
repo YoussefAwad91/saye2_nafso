@@ -192,7 +192,7 @@ In Task 1 with New noise, seed 21 was driven again, with and without the gyro. T
 - **The camera with New noise** made the heading worse in 7 of 10 runs. A camera fitted slightly crooked is wrong the whole way.
 - **The filter is not more accurate** than simply adding up the gyro. It still earns its place: it puts late readings in order and says how unsure it is.
 - **Task 2 with New noise** fails. The picture is too blurred to see the lane beside the car, so the car stops safely at the first box.
-- **Harsh** is not reliable. In our first 12 runs the car passed 1 of 6 in Task 1 and none of 6 in Task 2. Slipping, unequal wheels and late commands together push it over the tape.
+- **Harsh** is not reliable. With the driving code in this project, the car passed 1 of 6 in Task 1 and none of 6 in Task 2. We then tried five new seeds: 2 of 5 in Task 1 and none of 5 in Task 2. Slipping, unequal wheels and late commands together push it over the tape, or it can't settle after a lane change and stops.
 
 **The corridor floor.** With its own limit for what counts as tape, the car passed both tasks there at Normal, three seeds each. One Task 1 run had to be repeated: the car never started, because the computer was busy with something else.
 

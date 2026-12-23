@@ -73,7 +73,7 @@ Six small programs do the driving. Each does one job and passes its answer on.
 | Program | Its job |
 |---|---|
 | Lane detector | Finds the tape in the camera picture. Says how far the car is from the lane's middle |
-| Obstacle detector | Reads the distance sensor. Says if a box is within 1.2 m |
+| Obstacle detector | Reads the distance sensor. Says if a box is within 1.2 m. The sensor itself sees 2 m |
 | Position filter (localization) | Works out where the car is and where it points |
 | Mission manager | Decides: which lane, when to wait, when we are done |
 | Lane controller | Chooses the forward speed and the turning speed |

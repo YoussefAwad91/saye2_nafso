@@ -76,15 +76,15 @@ LANE, NOISY, ERRORS = 'lane_controller_node', ('Normal', 'New noise', 'Harsh'), 
 SETTINGS = [
     Setting(LANE, 'cruise_speed_mps', 'Car speed', 'm/s', .15, .5, .05,
             'Higher: finishes sooner, but at 0.3 the car stopped after the first box in Task 2. Lower: calmer.', 'Main'),
-    Setting(LANE, 'lateral_gain', 'Pull to the lane centre', 'strength', .5, 6, .5,
+    Setting(LANE, 'lateral_gain', 'Pull to the lane centre', 'strength', .5, 8, .5,
             'Higher: returns to the middle faster, but may weave. Lower: gentler, drifts further.', 'Main'),
     Setting('obstacle_detector_node', 'detection_range_m', 'Notices a box from', 'm', .5, 2.0, .1,
             'Higher: starts turning earlier. In Harsh the sensor itself stops at 0.7 to 0.8 m. Lower: turns later and passes closer, or hits it.', 'Main', (2,)),
     Setting(LANE, 'obstacle_clearance_shift_m', 'Sideways move around a box', 'm', .25, .4, .01,
             'Higher: more room to the box, less to the outer tape. Lower: the opposite.', 'Main', (2,)),
-    Setting(LANE, 'heading_gain', 'Pull to point straight', 'strength', .5, 4, .5,
+    Setting(LANE, 'heading_gain', 'Pull to point straight', 'strength', .5, 8, .5,
             'Higher: straightens up sooner. Lower: swings more before it settles.', 'Driving'),
-    Setting(LANE, 'max_lane_follow_angular_speed_rps', 'Fastest turn in the lane', 'rad/s', .05, .3, .01,
+    Setting(LANE, 'max_lane_follow_angular_speed_rps', 'Fastest turn in the lane', 'rad/s', .05, .5, .05,
             'Higher: allows sharper corrections. Lower: smoother, but slower to correct.', 'Driving'),
     Setting(LANE, 'max_angular_speed_rps', 'Fastest turn around a box', 'rad/s', .15, .8, .05,
             'Higher: can swerve more sharply. Lower: wider swerve, passes closer to the box.', 'Driving', (2,)),
@@ -107,7 +107,7 @@ SETTINGS = [
     Setting('ultrasonic_sim_adapter', 'minimum_noise_std_m', 'Smallest ToF error', 'm', 0, .05, .005,
             'Higher: readings jitter even close to a box. Lower: close readings are steadier.', ERRORS, (2,), NOISY),
     Setting('ultrasonic_sim_adapter', 'invalid_probability', 'Missing ToF readings', '%', 0, 50, 1,
-            'Higher: the car stops more often to wait for a reading. Lower: it stops less.', ERRORS, noise=('Normal', 'New noise'), scale=100)]
+            'Higher: more often no reading for 0.3 s, and then the car waits. One missing reading is ignored.', ERRORS, noise=('Normal', 'New noise'), scale=100)]
 BY_ID = {s.id: s for s in SETTINGS}
 
 

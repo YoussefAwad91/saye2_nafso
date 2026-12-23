@@ -64,9 +64,58 @@ def _find_tape(grayscale, black_threshold, max_relative_brightness):
     return black | (darker & (grayscale < max_relative_brightness * floor.astype(np.float32)))
 
 
+def _straight_line(rows, columns):
+    """Return (slope, start) of the line most points lie on, so stray specks are ignored."""
+    picked = np.arange(0, len(rows), max(1, len(rows) // 24))
+    first, last = np.meshgrid(picked, picked)
+    apart = rows[last] - rows[first] >= 10
+    first, last = first[apart], last[apart]
+    if first.size == 0:
+        return None
+    slopes = (columns[last] - columns[first]) / (rows[last] - rows[first])
+    starts = columns[first] - slopes * rows[first]
+    on_line = np.abs(slopes[:, None] * rows + starts[:, None] - columns) <= 2.5      # px
+    best = on_line[int(on_line.sum(axis=1).argmax())]
+    return np.polyfit(rows[best], columns[best], 1) if best.sum() >= 8 else None
+
+
+def _neighbour_contrast(grayscale, rows, centers, widths, side):
+    """How much darker than the floor a tape is, one lane width beside this lane (0 to 1).
+
+    The far tape is too thin and pale to find row by row in a poor picture. This lane shows
+    where it must be, so the picture is averaged along that line. side: -1 left, 1 right.
+    """
+    if len(rows) < 10:
+        return 0.0
+    rows, centers, widths = (np.asarray(v, np.float64) for v in (rows, centers, widths))
+    left = _straight_line(rows, centers - widths / 2.0)
+    right = _straight_line(rows, centers + widths / 2.0)
+    # Set by the camera's height: a lane gets 4.1 px wider with each row. Update if the mount changes.
+    if left is None or right is None or not 3.5 < right[0] - left[0] < 4.7:
+        return 0.0
+    height, width = grayscale.shape
+    row = np.arange(height)
+    lane = np.polyval(right - left, row)
+    place = np.polyval(left if side < 0 else right, row) + side * lane
+    reach = 0.35      # lane widths; a crooked camera moves the tape
+    seen = (lane >= 70) & (place - reach * lane >= 0) & (place + reach * lane <= width - 1)
+    if seen.sum() < 8:
+        return 0.0
+    across = np.linspace(-reach, reach, 61)
+    columns = (place[seen][:, None] + across * lane[seen][:, None]).astype(np.float32)
+    strip = cv2.remap(grayscale, columns,
+                      np.repeat(row[seen][:, None], 61, axis=1).astype(np.float32),
+                      cv2.INTER_LINEAR).astype(np.float32)
+    strip /= np.maximum(np.median(strip, axis=1, keepdims=True), 1.0)
+    profile = np.convolve(strip.mean(axis=0), np.ones(3) / 3.0, 'valid')
+    darkest = int(np.argmin(profile[5:-5])) + 5
+    floor = np.median(np.r_[profile[:max(1, darkest - 5)], profile[darkest + 6:]])
+    return float(floor - profile[darkest])
+
+
 def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                     min_line_width_px, max_lane_width_fraction, min_valid_rows,
-                    max_relative_brightness=0.0):
+                    max_relative_brightness=0.0, min_neighbour_contrast=0.0):
     """Return estimates for the current, left-adjacent, and right-adjacent lanes."""
     height, width = image.shape[:2]
     if height < 2 or width < 2:
@@ -144,6 +193,18 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                     estimates['current'][2],
                     estimates[role][3],
                 )
+            elif min_neighbour_contrast > 0.0:
+                side = -1 if role == 'left' else 1
+                contrast = _neighbour_contrast(
+                    grayscale, lane_rows['current'], lane_centers['current'],
+                    lane_widths['current'], side)
+                if contrast >= min_neighbour_contrast:
+                    estimates[role] = (
+                        True,
+                        estimates['current'][1] - side * lane_width_m,
+                        estimates['current'][2],
+                        min(1.0, contrast),
+                    )
     return estimates['current'], estimates['left'], estimates['right']
 
 
@@ -172,6 +233,7 @@ class LaneDetectorNode(Node):
         self.declare_parameter('roi_top_fraction')
         self.declare_parameter('black_threshold')
         self.declare_parameter('max_relative_brightness', 0.0)
+        self.declare_parameter('min_neighbour_contrast', 0.0)
         self.declare_parameter('min_line_width_px')
         self.declare_parameter('max_lane_width_fraction')
         self.declare_parameter('min_valid_rows')
@@ -180,6 +242,7 @@ class LaneDetectorNode(Node):
         self.roi_top_fraction = self.get_parameter('roi_top_fraction').value
         self.black_threshold = self.get_parameter('black_threshold').value
         self.max_relative_brightness = self.get_parameter('max_relative_brightness').value
+        self.min_neighbour_contrast = self.get_parameter('min_neighbour_contrast').value
         self.min_line_width_px = self.get_parameter('min_line_width_px').value
         self.max_lane_width_fraction = self.get_parameter(
             'max_lane_width_fraction').value
@@ -202,6 +265,8 @@ class LaneDetectorNode(Node):
             raise ValueError('black_threshold must be in [0, 255]')
         if not 0.0 <= self.max_relative_brightness < 1.0:
             raise ValueError('max_relative_brightness must be in [0.0, 1.0)')
+        if not 0.0 <= self.min_neighbour_contrast < 1.0:
+            raise ValueError('min_neighbour_contrast must be in [0.0, 1.0)')
         if self.min_line_width_px < 1:
             raise ValueError('min_line_width_px must be positive')
         if not 0.0 < self.max_lane_width_fraction <= 1.0:
@@ -225,6 +290,7 @@ class LaneDetectorNode(Node):
             self.max_lane_width_fraction,
             self.min_valid_rows,
             self.max_relative_brightness,
+            self.min_neighbour_contrast,
         )
         lane_info = LaneInfo()
         lane_info.header = image_msg.header

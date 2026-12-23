@@ -84,11 +84,11 @@ def noise_rows(seed):
         ('Gyro offset', 'Gyro', '0.003 rad/s', 'also drifts slowly', 'same', 'Measured while standing still'),
         ('Distance error', 'ToF sensor', '4%, at least 1 cm', 'same', 'same', 'Starts turning early'),
         ('Distance limit', 'ToF sensor', '2.0 m', 'same', f"{h['tof_cap_m']:.2f} m", 'Path clears a box in less'),
-        ('Missing readings', 'ToF sensor', '3%', 'same', '15%', 'Car stops until one returns'),
-        ('Motors not equal', 'Wheel commands', 'none', 'none', f'left {left:+.1f}%, right {right:+.1f}%', 'Lane following corrects it'),
+        ('Missing readings', 'ToF sensor', '3%', 'same', '15%', 'One is ignored. Stops after 0.3 s without'),
+        ('Motors not equal', 'Wheel commands', 'none', 'none', f'left {left:+.1f}%, right {right:+.1f}%', 'The car learns the pull and cancels it'),
         ('Command delay', 'Wheel commands', 'none', 'none', '0.1 to 0.3 s', 'Dropped if older than 0.4 s'),
         ('Slow camera', 'Camera', '30 frames/s set', 'same', f"{h['camera_fps']:.0f} frames/s set", 'Car stops if lane is 0.5 s old'),
-        ('Spoiled picture', 'Camera', 'none', 'grain, blur, uneven light, glare', 'none', 'Car stops if it cannot see the lane'),
+        ('Spoiled picture', 'Camera', 'none', 'grain, blur, uneven light, glare', 'none', 'Tape is compared with the floor around it'),
         ('Camera fitted crooked', 'Camera', 'none', 'about 1° each way', 'none', 'Nothing yet')]
 
 

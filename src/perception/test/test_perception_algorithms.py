@@ -189,3 +189,26 @@ def test_uneven_light_alone_is_not_taken_for_tape():
     image = np.repeat(image[:, :, None], 3, axis=2)
     lanes = _estimate_lanes(image, 0.4, 0.15, 70, 2, 0.8, 8, max_relative_brightness=0.7)
     assert not any(lane[0] for lane in lanes)
+
+
+def _road(third_tape, floor=70, tape=25):
+    """Three tapes seen from the car. The third one is thin and hardly darker than the floor."""
+    rng = np.random.default_rng(1)
+    image = np.full((480, 640), float(floor))
+    rows = np.arange(480)
+    for place, shade in ((-0.5, tape), (0.5, tape)) + (((-1.5, third_tape),) if third_tape else ()):
+        lane = 4.1 * (rows - 28)
+        for row in rows[45:]:
+            centre, half = 320 + place * lane[row], max(1.0, 0.025 * lane[row])
+            image[row, max(0, int(centre - half)):max(0, int(centre + half) + 1)] = shade
+    image += rng.normal(0, 5, image.shape)
+    return np.repeat(np.clip(image, 0, 255).astype(np.uint8)[:, :, None], 3, axis=2)
+
+
+def test_a_tape_the_rows_miss_is_found_one_lane_width_away():
+    plain = (0.4, 0.15, 35, 2, 0.8, 8)
+    assert not _estimate_lanes(_road(52), *plain)[1][0]
+    current, left, right = _estimate_lanes(_road(52), *plain, min_neighbour_contrast=0.13)
+    assert current[0] and left[0] and not right[0]
+    assert left[1] == pytest.approx(current[1] + 0.4)
+    assert not _estimate_lanes(_road(None), *plain, min_neighbour_contrast=0.13)[1][0]

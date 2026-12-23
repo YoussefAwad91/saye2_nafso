@@ -299,12 +299,13 @@ def test_a_crash_while_closing_cannot_pass(tmp_path):
         assert 'program_closed_badly' in _recording(tmp_path, poses, began + stop + end)
 
 
-def test_gazebo_crashing_after_the_drive_does_not_fail_it(tmp_path):
+@pytest.mark.parametrize('name', ['gazebo-1', 'parameter_bridge-5'])
+def test_gazebo_crashing_after_the_drive_does_not_fail_it(tmp_path, name):
     poses = [(0., .15, 0., 0.), (.1, .15, 0., 0.)]
-    began = '[INFO] [gazebo-1]: process started with pid [9]\n'
+    began = f'[INFO] [{name}]: process started with pid [9]\n'
     stop = '[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)\n'
-    crash = "[ERROR] [gazebo-1]: process has died [pid 9, exit code -11, cmd 'x'].\n"
-    stuck = "[ERROR] [gazebo-1]: process[gazebo-1] failed to terminate '5' seconds after receiving 'SIGINT'\n"
+    crash = f"[ERROR] [{name}]: process has died [pid 9, exit code -11, cmd 'x'].\n"
+    stuck = f"[ERROR] [{name}]: process[{name}] failed to terminate '5' seconds after receiving 'SIGINT'\n"
     after = _recording(tmp_path, poses, began + stop + stuck + crash)
     assert not {'program_closed_badly', 'runtime_or_control_failure'} & set(after)
     assert 'program_ended_early' in _recording(tmp_path, poses, began + crash + stop)     # during the drive it still counts

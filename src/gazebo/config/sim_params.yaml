@@ -13,6 +13,7 @@ lane_detector_node:
     roi_top_fraction: 0.15              # Ignore this fraction of the image above the ROI.
     black_threshold: 70                 # Grayscale values at or below this count as lane tape.
     max_relative_brightness: 0.7        # Also tape: darker than this share of the floor around it. 0 turns it off.
+    min_neighbour_contrast: 0.13        # Lane beside this one: its tape is at least this much darker than the floor. 0 turns it off.
     min_line_width_px: 2                # Minimum dark run width accepted as a lane marking.
     max_lane_width_fraction: 0.8         # Maximum lane-marking spacing as a fraction of image width.
     min_valid_rows: 8                   # Minimum valid scan rows required for a lane estimate.

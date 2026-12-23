@@ -16,21 +16,32 @@ def wrap_angle(angle):
 class TurnTrim:
     """Learn how much the car turns by itself, for example with unequal motors.
 
-    It compares the turning asked for with the turning measured by the car's own sensors.
-    The pull grows with speed, so it is kept as turning per metre.
+    It compares the turning measured by the car's own sensors with the command sent a
+    moment earlier, because the wheels answer late. Without that wait, the start of every
+    quick turn would look like a pull. The pull grows with speed, so it is kept as turning
+    per metre.
     """
 
-    def __init__(self, time_constant_s=1.0, limit_per_m=1.2):
+    def __init__(self, time_constant_s=3.0, limit_per_m=1.2, delay_steps=4):
         self.time_constant = time_constant_s
         self.limit = limit_per_m
         self.per_metre = 0.0
+        # Twice the delay, so a car that has just started again is not learned from.
+        self.sent = deque(maxlen=2 * delay_steps + 1)
+        self.delay_steps = delay_steps
 
-    def learn(self, wanted_rps, measured_rps, speed_mps, dt):
+    def restart(self):
+        """Forget the commands from before a stop, but keep what was learned."""
+        self.sent.clear()
+
+    def learn(self, sent_rps, measured_rps, speed_mps, dt):
         """Skip a standing or starting car: its wheels do not show the pull."""
-        if (speed_mps < 0.1 or not math.isfinite(measured_rps)
-                or not math.isfinite(speed_mps)):
+        self.sent.append(sent_rps)
+        if (len(self.sent) < self.sent.maxlen or speed_mps < 0.1
+                or not math.isfinite(measured_rps) or not math.isfinite(speed_mps)):
             return
-        self.per_metre += (measured_rps - wanted_rps) / speed_mps * dt / self.time_constant
+        pull = (measured_rps - self.sent[-1 - self.delay_steps]) / speed_mps
+        self.per_metre += (pull - self.per_metre) * dt / self.time_constant
         self.per_metre = max(-self.limit, min(self.limit, self.per_metre))
 
     def correct(self, wanted_rps, speed_mps):

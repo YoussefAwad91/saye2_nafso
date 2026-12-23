@@ -100,7 +100,6 @@ class LaneControllerNode(Node):
         self._validate_parameters(control_rate)
         self.road = RoadFrame(self.lane_width, self.lookahead)
         self.trim = TurnTrim()
-        self.wanted_turn = None
         self.control_period = 1.0 / control_rate
 
         self.mission_stop = True
@@ -439,15 +438,19 @@ class LaneControllerNode(Node):
     def _limit_angular_speed(self, angular_speed):
         # Learn only while driving: after a stop the last command was zero.
         moving = self.odometry.twist.twist
-        if self.last_angular_speed and self.wanted_turn is not None:
-            self.trim.learn(self.wanted_turn, moving.angular.z,
+        if self.last_angular_speed:
+            self.trim.learn(self.last_angular_speed, moving.angular.z,
                             moving.linear.x, self.control_period)
-        self.wanted_turn = max(-self.max_angular_speed,
-                               min(self.max_angular_speed, angular_speed))
+        else:
+            self.trim.restart()
+        # The limit is for how fast the car turns. Cancelling the pull comes on top,
+        # or a car that pulls right could hardly turn left.
+        wanted_turn = max(-self.max_angular_speed,
+                          min(self.max_angular_speed, angular_speed))
         self.last_angular_speed = rate_limited_angular_speed(
-            self.trim.correct(self.wanted_turn, self.cruise_speed),
+            self.trim.correct(wanted_turn, self.cruise_speed),
             self.last_angular_speed,
-            self.max_angular_speed,
+            self.max_angular_speed + self.trim.limit * self.cruise_speed,
             self.max_angular_acceleration,
             self.control_period,
         )

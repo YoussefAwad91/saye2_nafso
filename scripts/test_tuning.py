@@ -131,12 +131,15 @@ def test_corridor_only_swaps_the_floor_and_the_light():
 
 def test_short_adjacent_request_starts_without_waiting_for_more_drift():
     from control.lane_controller_node import LaneControllerNode
+    from control.road_frame import RoadFrame
     from control.trajectory import obstacle_avoidance_reference
     from geometry_msgs.msg import Pose
     from unittest.mock import Mock
     pose = Pose()
     pose.orientation.w = 1.0
-    fake = S(requested_lane=0, applied_lane=1, lane_change=None,
+    road = RoadFrame(0.4, 0.54)
+    road.angle, road.centre, road.seen = 0.0, 0.125, 10.0     # 12.5 cm right of its lane
+    fake = S(road=road, _pose=lambda: (0.0, 0.0, 0.0), requested_lane=0, applied_lane=1, lane_change=None,
              lane_info=S(lane_detected=True, right_adjacent_lane_detected=True,
                          right_adjacent_lateral_offset=-0.275, right_adjacent_confidence=0.8),
              odometry=S(header=S(stamp=S(sec=10, nanosec=0)), pose=S(pose=pose)),
@@ -146,7 +149,8 @@ def test_short_adjacent_request_starts_without_waiting_for_more_drift():
              _yaw_from_quaternion=LaneControllerNode._yaw_from_quaternion,
              _publish_lane_change_active=Mock(), get_logger=lambda: Mock())
     LaneControllerNode._try_start_lane_change(fake)
-    assert fake.applied_lane == 0 and fake.lane_change['clearance_shift'] == 0.275
+    assert fake.applied_lane == 0 and fake.lane_change['clearance_shift'] == pytest.approx(0.275)
+    road.centre = 0.125
     fake._publish_lane_change_active.assert_called_once_with(True)
     for progress in [0.0, 0.4, 0.75, 1.5, 2.1]:
         assert all(math.isfinite(v) for v in obstacle_avoidance_reference(
@@ -169,6 +173,7 @@ def test_short_adjacent_request_starts_without_waiting_for_more_drift():
         LaneControllerNode._try_start_lane_change(fake)
         assert fake.lane_change is None
     fake.lane_center_offset = 0.0
+    road.centre = -0.125
     fake.requested_lane = 1
     fake.applied_lane = 0
     fake.lane_info.left_adjacent_lane_detected = True

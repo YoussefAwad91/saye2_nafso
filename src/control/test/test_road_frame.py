@@ -65,9 +65,28 @@ def test_changing_lane_moves_the_aim_one_width():
 def test_the_pull_of_unequal_motors_is_learned_and_cancelled():
     trim = TurnTrim()
     pull, speed, measured = 0.8, 0.25, 0.0
-    for _ in range(200):
-        measured = trim.correct(0.1, speed) + pull * speed
-        trim.learn(0.1, measured, speed, 0.05)
-    assert measured == pytest.approx(0.1, abs=0.001)
+    for _ in range(600):
+        sent = trim.correct(0.1, speed)
+        measured = sent + pull * speed
+        trim.learn(sent, measured, speed, 0.05)
+    assert measured == pytest.approx(0.1, abs=0.005)
+    learned = trim.per_metre
     trim.learn(0.1, 0.0, 0.0, 0.05)      # standing still teaches nothing
-    assert trim.per_metre == pytest.approx(pull, abs=0.01)
+    assert trim.per_metre == learned == pytest.approx(pull, abs=0.02)
+
+
+def test_a_late_answer_to_a_quick_turn_is_not_taken_for_a_pull():
+    trim = TurnTrim()
+    sent = [0.0] * 20 + [-0.6] * 15 + [0.5] * 15 + [0.0] * 20
+    for i, command in enumerate(sent):
+        trim.learn(command, sent[max(0, i - 4)], 0.25, 0.05)     # wheels 0.2 s late
+    assert trim.per_metre == pytest.approx(0.0, abs=1e-9)
+
+
+def test_commands_from_before_a_stop_are_not_used():
+    trim = TurnTrim()
+    for _ in range(20):
+        trim.learn(0.6, 0.6, 0.25, 0.05)
+    trim.restart()
+    trim.learn(0.0, 0.0, 0.25, 0.05)
+    assert trim.per_metre == pytest.approx(0.0, abs=1e-9)

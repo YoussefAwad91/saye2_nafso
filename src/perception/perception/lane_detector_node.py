@@ -125,8 +125,13 @@ def _neighbour_contrast(grayscale, rows, centers, widths, side, widening):
 
 def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                     min_line_width_px, max_lane_width_fraction, min_valid_rows, camera,
-                    max_relative_brightness=0.0, min_neighbour_contrast=0.0):
-    """Return estimates for the current, left-adjacent, and right-adjacent lanes."""
+                    max_relative_brightness=0.0, min_neighbour_contrast=0.0,
+                    lane_width_tolerance=0.0):
+    """Return estimates for the current, left-adjacent, and right-adjacent lanes.
+
+    lane_width_tolerance: above 0, two tapes count as a lane only when they look as far apart
+    as the camera's mount says they must, within this share. Reflections rarely do.
+    """
     height, width = image.shape[:2]
     if height < 2 or width < 2:
         empty_lane = (False, 0.0, 0.0, 0.0)
@@ -139,6 +144,10 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
     min_separation = max(2 * min_line_width_px, int(width * 0.03))
     max_separation = width * max_lane_width_fraction
     max_line_width = max(min_line_width_px, int(width * 0.12))
+
+    hfov, pitch, camera_height = camera
+    horizon = (height - 1) / 2.0 - width / (2.0 * math.tan(hfov / 2.0)) * math.tan(pitch)
+    widening = lane_width_m * math.cos(pitch) / camera_height      # px per row
 
     lane_rows = {'current': [], 'left': [], 'right': []}
     lane_centers = {'current': [], 'left': [], 'right': []}
@@ -159,10 +168,18 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
             continue
 
         pairs = []
-        for left_x, right_x in zip(line_centers, line_centers[1:]):
-            separation = right_x - left_x
-            if min_separation <= separation <= max_separation:
-                pairs.append(((left_x + right_x) / 2.0, separation))
+        if lane_width_tolerance > 0.0:
+            expected = widening * (roi_top + row_index - horizon)
+            for index, left_x in enumerate(line_centers):
+                for right_x in line_centers[index + 1:]:
+                    separation = right_x - left_x
+                    if abs(separation - expected) <= lane_width_tolerance * expected:
+                        pairs.append(((left_x + right_x) / 2.0, separation))
+        else:
+            for left_x, right_x in zip(line_centers, line_centers[1:]):
+                separation = right_x - left_x
+                if min_separation <= separation <= max_separation:
+                    pairs.append(((left_x + right_x) / 2.0, separation))
         if not pairs:
             continue
 
@@ -182,6 +199,16 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
             lane_rows[role].append(roi_top + row_index)
             lane_centers[role].append(center_x)
             lane_widths[role].append(separation)
+
+    if lane_width_tolerance > 0.0:      # drop the rows that do not lie on one straight lane
+        for role, found in lane_rows.items():
+            rows, centers = np.asarray(found, np.float64), np.asarray(lane_centers[role])
+            line = _straight_line(rows, centers) if len(rows) else None
+            keep = (np.abs(np.polyval(line, rows) - centers) <= 6.0 if line is not None      # px
+                    else np.zeros(len(rows), bool))
+            lane_rows[role] = rows[keep]
+            lane_centers[role] = centers[keep]
+            lane_widths[role] = np.asarray(lane_widths[role])[keep]
 
     estimates = {}
     for role in ('current', 'left', 'right'):
@@ -209,7 +236,7 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                 contrast = _neighbour_contrast(
                     grayscale, lane_rows['current'], lane_centers['current'],
                     lane_widths['current'], side,
-                    lane_width_m * math.cos(camera[1]) / camera[2])
+                    widening)
                 if contrast >= min_neighbour_contrast:
                     estimates[role] = (
                         True,
@@ -247,6 +274,7 @@ class LaneDetectorNode(Node):
         self.declare_parameter('black_threshold')
         self.declare_parameter('max_relative_brightness', 0.0)
         self.declare_parameter('min_neighbour_contrast', 0.0)
+        self.lane_width_tolerance = self.declare_parameter('lane_width_tolerance', 0.0).value
         self.declare_parameter('min_line_width_px')
         self.declare_parameter('max_lane_width_fraction')
         self.declare_parameter('min_valid_rows')
@@ -287,6 +315,8 @@ class LaneDetectorNode(Node):
             raise ValueError('max_relative_brightness must be in [0.0, 1.0)')
         if not 0.0 <= self.min_neighbour_contrast < 1.0:
             raise ValueError('min_neighbour_contrast must be in [0.0, 1.0)')
+        if not 0.0 <= self.lane_width_tolerance < 1.0:
+            raise ValueError('lane_width_tolerance must be in [0.0, 1.0)')
         if self.min_line_width_px < 1:
             raise ValueError('min_line_width_px must be positive')
         if not 0.0 < self.max_lane_width_fraction <= 1.0:
@@ -315,6 +345,7 @@ class LaneDetectorNode(Node):
             self.camera,
             self.max_relative_brightness,
             self.min_neighbour_contrast,
+            self.lane_width_tolerance,
         )
         lane_info = LaneInfo()
         lane_info.header = image_msg.header

@@ -9,6 +9,7 @@ lane_detector_node:
     camera_pitch_rad: 0.482         # 27.6 deg down, worked out from two tapes 40 cm apart. Moved the camera? Redo both
     black_threshold: 35             # 0 to 255. Tape missed: raise it. Floor seen as tape: lower it.
     max_relative_brightness: 0.85   # also tape: darker than this share of the floor beside it. Shiny tape needs it. 0.0 = off, if tile joints look like tape
+    lane_width_tolerance: 0.15      # two tapes are a lane only if they look 40 cm apart, within this share. Keeps reflections out
     roi_top_fraction: 0.2           # ignore the top fifth of the picture: far reflections look like tape
 lane_controller_node:
   ros__parameters:

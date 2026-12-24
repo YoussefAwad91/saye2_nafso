@@ -1,5 +1,7 @@
 # 
 
+> **Branch `firmware`: the real car.** ESP32 firmware, phone dashboard and the Raspberry Pi link. If you are writing high-level code that will run on the car, start with **[firmware/README.md](firmware/README.md)**.
+
 A differential-drive robot that performs camera-based lane following and obstacle avoidance with lane switching, first in Gazebo simulation, then on real hardware.
 
 ---

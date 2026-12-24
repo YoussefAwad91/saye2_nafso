@@ -22,6 +22,8 @@ for arg in "$@"; do
 done
 
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
+# camera_ros, when it had to be built on the Pi
+[[ ! -f "$HOME/camera_ws/install/setup.bash" ]] || source "$HOME/camera_ws/install/setup.bash"
 python3 -c 'import serial' 2>/dev/null || { echo 'Missing python3-serial: run pi/setup.sh' >&2; exit 1; }
 mkdir -p "$WS"
 [[ -e "$WS/src" ]] || ln -s "$ROOT/src" "$WS/src"

@@ -1,8 +1,10 @@
 """Detect the black lane boundaries in the forward camera image."""
 
 import math
+import os
 import signal
 
+from ament_index_python.packages import get_package_share_directory
 import cv2
 import numpy as np
 import rclpy
@@ -13,10 +15,17 @@ from interfaces.msg import LaneInfo
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
+import yaml
+
+
+def camera_mount(robot):
+    """Return the camera's view across (rad), downward tilt (rad) and height (m)."""
+    camera = robot['sensors']['camera']
+    return camera['hfov'], camera['pitch'], camera['z'] + robot['wheels']['radius']
 
 
 def _summarize_lane(rows, centers, widths, image_center, lane_width_m,
-                    min_valid_rows, image_height):
+                    min_valid_rows, image_height, camera):
     """Return detection, offset, heading, and confidence for one lane."""
     if len(rows) < min_valid_rows:
         return False, 0.0, 0.0, 0.0
@@ -35,9 +44,9 @@ def _summarize_lane(rows, centers, widths, image_center, lane_width_m,
         return False, 0.0, 0.0, 0.0
     metric_offsets = (image_center - centers) * lane_width_m / widths
     lateral_offset = float(np.median(metric_offsets[near_indices]))
-    # Camera calibration: hfov=1.4 rad, downward pitch=.480 rad. Update both if the mount changes.
-    focal_px = (2.0 * image_center + 1.0) / (2.0 * math.tan(.7))
-    ground_distances = focal_px * lane_width_m / (widths * math.cos(.480))
+    hfov, pitch, _ = camera
+    focal_px = (2.0 * image_center + 1.0) / (2.0 * math.tan(hfov / 2.0))
+    ground_distances = focal_px * lane_width_m / (widths * math.cos(pitch))
     separation = (float(np.median(ground_distances[far_indices]))
                   - float(np.median(ground_distances[near_indices])))
     if (separation <= 1e-6
@@ -79,19 +88,20 @@ def _straight_line(rows, columns):
     return np.polyfit(rows[best], columns[best], 1) if best.sum() >= 8 else None
 
 
-def _neighbour_contrast(grayscale, rows, centers, widths, side):
+def _neighbour_contrast(grayscale, rows, centers, widths, side, widening):
     """How much darker than the floor a tape is, one lane width beside this lane (0 to 1).
 
     The far tape is too thin and pale to find row by row in a poor picture. This lane shows
     where it must be, so the picture is averaged along that line. side: -1 left, 1 right.
+    widening: how many pixels wider a lane gets with each row down, from the camera's mount.
     """
     if len(rows) < 10:
         return 0.0
     rows, centers, widths = (np.asarray(v, np.float64) for v in (rows, centers, widths))
     left = _straight_line(rows, centers - widths / 2.0)
     right = _straight_line(rows, centers + widths / 2.0)
-    # Set by the camera's height: a lane gets 4.1 px wider with each row. Update if the mount changes.
-    if left is None or right is None or not 3.5 < right[0] - left[0] < 4.7:
+    if (left is None or right is None
+            or abs((right[0] - left[0]) / widening - 1.0) > 0.15):
         return 0.0
     height, width = grayscale.shape
     row = np.arange(height)
@@ -114,7 +124,7 @@ def _neighbour_contrast(grayscale, rows, centers, widths, side):
 
 
 def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
-                    min_line_width_px, max_lane_width_fraction, min_valid_rows,
+                    min_line_width_px, max_lane_width_fraction, min_valid_rows, camera,
                     max_relative_brightness=0.0, min_neighbour_contrast=0.0):
     """Return estimates for the current, left-adjacent, and right-adjacent lanes."""
     height, width = image.shape[:2]
@@ -183,6 +193,7 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
             lane_width_m,
             min_valid_rows,
             height,
+            camera,
         )
     if estimates['current'][0]:
         for role in ('left', 'right'):
@@ -197,7 +208,8 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                 side = -1 if role == 'left' else 1
                 contrast = _neighbour_contrast(
                     grayscale, lane_rows['current'], lane_centers['current'],
-                    lane_widths['current'], side)
+                    lane_widths['current'], side,
+                    lane_width_m * math.cos(camera[1]) / camera[2])
                 if contrast >= min_neighbour_contrast:
                     estimates[role] = (
                         True,
@@ -209,7 +221,7 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
 
 
 def _estimate_lane(image, lane_width_m, roi_top_fraction, black_threshold,
-                   min_line_width_px, max_lane_width_fraction, min_valid_rows):
+                   min_line_width_px, max_lane_width_fraction, min_valid_rows, camera):
     """Return the current-lane estimate for existing callers."""
     return _estimate_lanes(
         image,
@@ -219,6 +231,7 @@ def _estimate_lane(image, lane_width_m, roi_top_fraction, black_threshold,
         min_line_width_px,
         max_lane_width_fraction,
         min_valid_rows,
+        camera,
     )[0]
 
 
@@ -237,6 +250,13 @@ class LaneDetectorNode(Node):
         self.declare_parameter('min_line_width_px')
         self.declare_parameter('max_lane_width_fraction')
         self.declare_parameter('min_valid_rows')
+        # The camera is described once, for the simulated and the real car alike.
+        with open(os.path.join(get_package_share_directory('description'),
+                               'config', 'robot_params.yaml')) as file:
+            mount = camera_mount(yaml.safe_load(file))
+        self.camera = tuple(
+            self.declare_parameter(name, value).value for name, value in zip(
+                ('camera_hfov_rad', 'camera_pitch_rad', 'camera_height_m'), mount))
 
         self.lane_width_m = self.get_parameter('lane_width_m').value
         self.roi_top_fraction = self.get_parameter('roi_top_fraction').value
@@ -271,6 +291,9 @@ class LaneDetectorNode(Node):
             raise ValueError('min_line_width_px must be positive')
         if not 0.0 < self.max_lane_width_fraction <= 1.0:
             raise ValueError('max_lane_width_fraction must be in (0.0, 1.0]')
+        hfov, pitch, height = self.camera
+        if not (0.0 < hfov < math.pi and abs(pitch) < math.pi / 2.0 and height > 0.0):
+            raise ValueError('the camera view, tilt or height is impossible')
         if self.min_valid_rows < 1:
             raise ValueError('min_valid_rows must be positive')
 
@@ -289,6 +312,7 @@ class LaneDetectorNode(Node):
             self.min_line_width_px,
             self.max_lane_width_fraction,
             self.min_valid_rows,
+            self.camera,
             self.max_relative_brightness,
             self.min_neighbour_contrast,
         )

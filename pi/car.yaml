@@ -6,4 +6,5 @@ camera_node:
 lane_detector_node:
   ros__parameters:
     black_threshold: 35             # 0 to 255. Tape missed: raise it. Floor seen as tape: lower it.
-    max_relative_brightness: 0.0    # off: the joints between the corridor tiles would look like tape
+    max_relative_brightness: 0.75   # also tape: darker than this share of the floor beside it. Shiny tape needs it. 0.0 = off, if tile joints look like tape
+    roi_top_fraction: 0.2           # ignore the top fifth of the picture: far reflections look like tape

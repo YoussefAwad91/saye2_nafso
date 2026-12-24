@@ -1,0 +1,48 @@
+MATLAB AMR Phase 2 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Rear-axle mounts, pinhole intrinsics and downward optical axis
+
+Nominal Task 1 camera cases
+Pose                           Offset err m  Yaw err rad Confidence
+centered                           0.000000     0.000000      1.000
+left offset                        0.000173     0.000776      1.000
+right offset                       0.000173     0.000776      1.000
+positive yaw                       0.000586     0.000868      1.000
+negative yaw                       0.000586     0.000868      1.000
+left offset + negative yaw         0.000632     0.000004      1.000
+right offset + positive yaw        0.000632     0.000004      1.000
+PASS  Centered, signed offsets, signed yaw, and combined offsets/yaw
+PASS  Both Task 2 adjacency directions, including yaw
+PASS  Missing tape, single stripe, missing divider and adjacent-only view
+PASS  Perspective box surfaces occluded 890 tape pixels
+PASS  Five rays, axial range 0.710 m (error 0.0020 m), off-axis error 0.0028 m
+PASS  Detection threshold, bounded returns, below-minimum, above-maximum and absent
+PASS  Ideal IMU yaw/rate and signed encoder angles/rates
+PASS  100 Hz IMU/encoders and 20 Hz camera/range over 21 fixed ticks
+
+Maximum offset error: 0.004491 m (limit 0.01 m)
+Maximum heading error: 0.000868 rad (limit 0.03 rad)
+Maximum range error: 0.002787 m (limit 0.01 m)
+All 9 Phase 2 test groups passed.
+Required products reported by MATLAB:
+    {'MATLAB'}
+
+Both Phase 2 example PNGs exported.
+
+Phase 1 regression after the shared configuration update
+MATLAB AMR Phase 1 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  World dimensions, tape, spawns and obstacle layout
+PASS  Rear-axle geometry and 0.180 m overall width
+PASS  Straight line trajectory, maximum error 7.55e-15 m
+PASS  Circular trajectory, maximum errors 5.52e-15 m and 4.09e-14 rad; in-place turn
+PASS  Forward and inverse kinematics, maximum wheel-rate error 1.78e-15 rad/s
+PASS  Chassis and wheel collisions with axle clear; both obstacles and event count
+PASS  Tread-edge and caster tape contact, finite tape and event count
+PASS  Both outer boundaries, tangency, and open road ends
+PASS  Two completed divider crossings, partial contact and retreat excluded
+PASS  Axle finish at 0.006 s; elapsed trace time 0.020 s
+
+All 10 Phase 1 test groups passed.

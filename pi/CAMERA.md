@@ -73,7 +73,7 @@ Sources: https://github.com/christianrauch/camera_ros (build steps) · https://g
 ## Step 3. If time runs out: a USB webcam
 
 ```
-ros2 run hardware camera_node --ros-args -p source:=v4l2 -p device:=0
+ros2 run hardware camera_node --ros-args -p device:=0
 ```
 Same topic. Its view is not 62.2 degrees, so measure it (check 3 below) and set the detector's `camera_hfov_rad`.
 

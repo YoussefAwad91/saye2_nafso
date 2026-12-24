@@ -25,7 +25,7 @@ rcParams.update({'font.size': 12, 'font.family': 'DejaVu Sans', 'axes.spines.top
                  'ytick.color': INK, 'axes.titlelocation': 'left', 'axes.titlesize': 13, 'legend.frameon': False,
                  'axes.facecolor': PAPER, 'figure.facecolor': PAPER, 'pdf.fonttype': 42, 'svg.fonttype': 'none'})
 
-LOOKS_AHEAD_M = .54   # the nearest rows the lane detector uses, measured from the axle
+LOOKS_AHEAD_M = .65   # the nearest rows the lane detector uses, measured from the axle
 TAPE_END_M = 12.0     # src/gazebo/worlds: the tapes run from 0 to 12 m
 NOISE_NAMES = {'false': 'clean', 'true': 'normal noise', 'sensors': 'new noise', 'harsh': 'harsh noise'}
 

@@ -25,7 +25,7 @@ UNEVEN_LIGHT = .2           # Assumed: brightness changes by 20 % from the middl
 GLARE = (40., 100.)         # grey levels. Assumed: a lamp reflected by the floor
 GLARE_EVERY_S, GLARE_LASTS_S = 8., 3.
 CAMERA_TILT = math.radians(1.)   # Assumed: a hand-fitted printed holder, each of the three angles
-CAMERA_FOV = 1.4                 # rad, src/description/config/robot_params.yaml
+CAMERA_FOV = 1.0856              # rad, src/description/config/robot_params.yaml
 
 
 def motion_errors(seed):

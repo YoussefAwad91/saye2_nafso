@@ -4,16 +4,18 @@
 #   ./start_car.sh camera:=false                      only look at the ESP32's readings; the wheels stay off
 #   ./start_car.sh straight:=1.0                      one metre straight, without the camera
 #   ./start_car.sh task:=1 fake_esp:=true             the laptop: simulated car behind a fake ESP32
-#   other switches: port:=/dev/... build:=true (build:=only builds and stops) distance:=false
+# The ESP32 is found on USB, else on the Pi's pins (/dev/ttyAMA0). The real car also loads pi/car.yaml.
+#   other switches: port:=/dev/... extra_params:=FILE (in place of pi/car.yaml) build:=true (build:=only builds and stops) distance:=false
 set -eo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WS=${AUTONOMOUS_WS:-$HOME/ros2_carlink}
-fake=false; port=; build=false; pass=()
+fake=false; port=; build=false; extra="$ROOT/pi/car.yaml"; pass=()
 for arg in "$@"; do
   case "$arg" in
     port:=*) port=${arg#port:=} ;;
     build:=*) build=${arg#build:=} ;;
     fake_esp:=*) fake=${arg#fake_esp:=}; pass+=("$arg") ;;
+    extra_params:=*) extra=; pass+=("$arg") ;;
     *:=*) pass+=("$arg") ;;
     *) echo "Not a switch: $arg (they look like name:=value)" >&2; exit 2 ;;
   esac
@@ -35,8 +37,12 @@ if [[ -z "$port" && "$fake" == true ]]; then port=/tmp/fake_esp_$$; fi
 if [[ -z "$port" ]]; then
   shopt -s nullglob
   found=(/dev/serial/by-id/*)
+  if [[ ${#found[@]} == 0 && -e /dev/ttyAMA0 ]]; then
+    found=(/dev/ttyAMA0)
+    echo "No USB serial device: using the ESP32 on the Pi's UART pins"
+  fi
   if [[ ${#found[@]} != 1 ]]; then
-    echo "Found ${#found[@]} USB serial devices, expected the ESP32 alone. Plug it in, or name it with port:=" >&2
+    echo "Found ${#found[@]} USB serial devices, expected the ESP32 alone. Plug it in, turn on the UART pins (pi/README.md), or name it with port:=" >&2
     printf '  %s\n' "${found[@]}" >&2; exit 1
   fi
   port=${found[0]}
@@ -48,6 +54,10 @@ if [[ "$fake" != true ]]; then
       echo 'The car programs are already running. Stop them first with Ctrl+C in their window.' >&2; exit 1
     fi
   done
+  if [[ -n "$extra" ]]; then
+    echo "Settings of the real floor: $extra"
+    pass+=("extra_params:=$extra")
+  fi
 fi
 
 source "$WS/install/setup.bash"

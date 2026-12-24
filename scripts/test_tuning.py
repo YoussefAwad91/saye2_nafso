@@ -365,7 +365,7 @@ def test_fixed_later_finish_keeps_switch_and_lane_guards():
     from nav_msgs.msg import Odometry
     from unittest.mock import Mock
     node = S(finished=False, completed_switches=2, required_switches=2, lane_change_active=False,
-             target_lane=0, finish_x=10.55, finish_by_distance=False, travelled=None, latest_position=None,
+             target_lane=0, finish_x=10.55, finish_by_distance=False, travelled=None, latest_position=None, road_yaw=0.,
              _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(),
              get_logger=lambda: Mock())
     msg = Odometry()
@@ -390,15 +390,27 @@ def test_fixed_later_finish_keeps_switch_and_lane_guards():
     assert node.finished
 
 
-def test_without_a_gyro_the_finish_is_the_distance_driven():
+def test_without_a_gyro_the_finish_is_the_distance_along_the_road():
     from control.mission_manager_node import MissionManagerNode
     from nav_msgs.msg import Odometry
     from unittest.mock import Mock
     node = S(finished=False, completed_switches=0, required_switches=0, lane_change_active=False,
              target_lane=0, finish_x=10.55, finish_by_distance=True, travelled=None, latest_position=None,
-             _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(), get_logger=lambda: Mock())
-    msg = Odometry()
-    for x, y, finished in ((.15, 0., False), (8.15, 6., False), (8.45, 6.4, True)):     # 10 m, then .5 m more
-        msg.pose.pose.position.x, msg.pose.pose.position.y = x, y
+             road_yaw=0., _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(), get_logger=lambda: Mock())
+    drift = math.atan2(.6, .8)       # the estimate thinks the road points this way
+
+    def move(along, across=0., yaw=0.):
+        msg = Odometry()
+        msg.pose.pose.position.x, msg.pose.pose.position.y = .15 + .8 * along - .6 * across, .6 * along + .8 * across
+        msg.pose.pose.orientation.z, msg.pose.pose.orientation.w = math.sin((drift + yaw) / 2), math.cos((drift + yaw) / 2)
         MissionManagerNode._on_odometry(node, msg)
-        assert node.finished == finished
+        return round(node.travelled - .15, 6)
+
+    assert move(0.) == 0. and move(5.) == 5.
+    assert move(4.9) == 4.9 and move(5.) == 5.        # a small step back is not road driven
+    node.lane_change_active = True
+    assert move(6., .4, .5) == 6.                     # going sideways is not road driven either
+    node.lane_change_active = False
+    assert move(10.3, .4) == 10.3 and not node.finished
+    move(10.45, .4)
+    assert node.finished

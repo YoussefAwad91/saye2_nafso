@@ -8,6 +8,7 @@ import os
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, Shutdown
+from launch.logging import get_logger
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -48,8 +49,8 @@ def pi_camera():
     try:
         get_package_share_directory('camera_ros')
     except PackageNotFoundError:
-        return [LogInfo(msg='camera_ros is not installed: using a USB webcam'),
-                Node(package='hardware', executable='camera_node', output='screen')]
+        get_logger().warning('camera_ros NOT FOUND: the Pi camera will not work. Trying a USB webcam instead. See pi/CAMERA.md')
+        return [Node(package='hardware', executable='camera_node', output='screen')]
     # Without sensor_mode the picture shows only the middle of the view. RGB888 arrives in ROS as bgr8.
     return [Node(package='camera_ros', executable='camera_node', output='screen',
                  parameters=[{'width': 640, 'height': 480, 'sensor_mode': '1640:1232', 'format': 'RGB888',

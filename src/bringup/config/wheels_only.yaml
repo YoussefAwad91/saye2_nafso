@@ -2,7 +2,7 @@
 localization_node:
   ros__parameters:
     position_from: wheels
-# Without a gyro the direction drifts, so x falls behind. The distance the wheels drove stays right.
+# Without a gyro the direction drifts, so x falls behind. The distance driven along the road stays right.
 mission_manager_node:
   ros__parameters:
     finish_by_distance: true

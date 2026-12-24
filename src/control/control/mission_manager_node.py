@@ -50,7 +50,8 @@ class MissionManagerNode(Node):
         self.required_switches = self.get_parameter('required_switches').value
         self.finished = False
         self.finish_by_distance = self.declare_parameter('finish_by_distance', False).value
-        self.travelled = None      # start position plus the distance driven
+        self.travelled = None      # start position plus the distance driven along the road
+        self.road_yaw = 0.0        # the road's direction in the drifting estimate
         self.completed_switches = 0
         self.lane_stamp = None
         self.range_stamp = None
@@ -106,10 +107,14 @@ class MissionManagerNode(Node):
     def _on_odometry(self, message):
         self.odom_stamp = self._stamp(message)
         position = message.pose.pose.position
+        if not self.lane_change_active:      # then the car points across the road
+            turn = message.pose.pose.orientation
+            self.road_yaw = 2 * math.atan2(turn.z, turn.w)
         if self.travelled is None:
             self.travelled = position.x
-        else:
-            self.travelled += math.dist(self.latest_position, (position.x, position.y))
+        else:       # with its sign: each new reading can move the estimate back a little
+            self.travelled += ((position.x - self.latest_position[0]) * math.cos(self.road_yaw)
+                               + (position.y - self.latest_position[1]) * math.sin(self.road_yaw))
         self.latest_position = (position.x, position.y)
         self._maybe_rearm()
         progress = self.travelled if self.finish_by_distance else position.x

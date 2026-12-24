@@ -37,7 +37,10 @@ Copy it to your computer (`scp`) and send it to us. Both tapes should be visible
 
 ## 4. Check the wheels
 
-Wheels off the ground.
+Wheels off the ground. The ESP32 talks UART at 115200, over either connection. Use one, never both:
+
+- **Pins:** Pi pin 8 (TX) to ESP32 RX0 (GPIO 3), Pi pin 10 (RX) to ESP32 TX0 (GPIO 1), Pi pin 6 (GND) to ESP32 GND. Add `dtoverlay=uart0-pi5` to `/boot/firmware/config.txt` and reboot. The port is `/dev/ttyAMA0`: use it in the command below, and add `port:=/dev/ttyAMA0` to every `start_car.sh` command.
+- **USB cable:** nothing to set. The commands below find it.
 
 ```bash
 python3 firmware/tools/pi_link.py /dev/serial/by-id/*

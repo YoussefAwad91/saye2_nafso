@@ -106,7 +106,7 @@ class MissionManagerNode(Node):
     def _on_odometry(self, message):
         self.odom_stamp = self._stamp(message)
         position = message.pose.pose.position
-        if self.latest_position is None or self.travelled is None:
+        if self.travelled is None:
             self.travelled = position.x
         else:
             self.travelled += math.dist(self.latest_position, (position.x, position.y))

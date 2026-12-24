@@ -32,6 +32,13 @@ Copy it to your computer (`scp`) and send it to us. Both tapes should be visible
 
 **Camera position to start with: lens 8.9 cm above the floor, tilted 20 degrees down from level.** The CAD has 27.5 degrees, and with that the real camera can't see the other lane. It works in simulation; it hasn't been tried on the real holder, so don't glue it.
 
+To see live what the lane detector sees, with the wheels off, run this and open `http://PI-ADDRESS:8080`:
+
+```bash
+source ~/ros2_carlink/install/setup.bash
+python3 pi/lane_view.py
+```
+
 **No picture?** Follow [CAMERA.md](CAMERA.md). Steps 4 and 5 don't need the camera.
 
 ## 4. Check the wheels

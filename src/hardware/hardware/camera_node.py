@@ -33,8 +33,11 @@ class PiCamera:
                '--verbose', '0', '--output', '-', '--framerate']
     program = None
 
+    def __init__(self, upside_down):
+        self.turn = ['--rotation', '180'] if upside_down else []
+
     def open(self, frames_per_s):
-        self.program = subprocess.Popen(self.COMMAND + [str(frames_per_s)],
+        self.program = subprocess.Popen(self.COMMAND + [str(frames_per_s)] + self.turn,
                                         stdout=subprocess.PIPE, bufsize=0)
 
     def isOpened(self):
@@ -76,7 +79,8 @@ class CameraNode(Node):
             qos_profile_sensor_data)
         self.is_file = os.path.isfile(self.device)
         self.is_pi = self.device == 'rpicam'
-        self.camera = PiCamera() if self.is_pi else cv2.VideoCapture()
+        upside_down = self.declare_parameter('upside_down', False).value    # the Pi camera only
+        self.camera = PiCamera(upside_down) if self.is_pi else cv2.VideoCapture()
         # A camera sets its own pace, because reading waits for the next picture. A file does not.
         self.create_timer(1.0 / self.frames_per_s if self.is_file else 0.001, self.take_picture)
 

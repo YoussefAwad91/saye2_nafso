@@ -77,7 +77,7 @@ def launch_setup(context):
     elif on('camera'):
         if not fake:
             programs.append(Node(package='hardware', executable='camera_node', output='screen',
-                                 parameters=[{'device': setting('camera_device')}]))
+                                 parameters=params + [{'device': setting('camera_device')}]))
         programs += [
             program('perception', 'lane_detector_node'),
             program('perception', 'obstacle_detector_node'),

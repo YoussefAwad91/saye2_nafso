@@ -15,7 +15,7 @@ setup(
     zip_safe=True,
     maintainer='root',
     maintainer_email='23P0245@eng.asu.edu.eg',
-    description='TODO: Package description',
+    description='The ESP32 link, its stand-in for the laptop, and the camera',
     license='TODO: License declaration',
     extras_require={
         'test': [
@@ -24,10 +24,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'motor_driver_node = hardware.motor_driver_node:main',
-            'encoder_node = hardware.encoder_node:main',
-            'imu_node = hardware.imu_node:main',
-            'ultrasonic_node = hardware.ultrasonic_node:main',
+            'esp_link_node = hardware.esp_link_node:main',
+            'fake_esp = hardware.fake_esp:main',
+            'straight_test = hardware.straight_test:main',
             'camera_node = hardware.camera_node:main',
         ],
     },

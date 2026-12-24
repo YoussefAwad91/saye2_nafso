@@ -1,9 +1,21 @@
-# Hardware/default ROS node parameters. Nodes require these values at startup;
-# parameter defaults are intentionally not duplicated in Python node code.
+# Settings of the real car, read by car.launch.py. The driving sections are the ones tuned in the
+# simulation (src/gazebo/config/sim_params.yaml): change both files together.
 
 /**:
   ros__parameters:
-    use_sim_time: false  # Use wall time for nodes loading this hardware config.
+    use_sim_time: false  # The car runs on the Pi's clock.
+
+# The cable to the ESP32. The port comes from start_car.sh.
+esp_link_node:
+  ros__parameters:
+    counts_per_turn: 454.0              # Measured by Hamza: 4540 over ten hand turns.
+    clear_range_statuses: [2, 4]        # "Nothing in range": too little light back, or phase out of bounds (ST UM2356, table 4).
+    imu_yaw_sign: 1.0                   # -1.0 if the reading falls when the car turns left. Not checked on the car yet.
+    # Used only while the ESP32 has no speed control. Guesses: measure on the floor first.
+    power_per_speed: 0.9                # Percent for each rad/s, from the seller's 1067 RPM.
+    power_trim_gain: 1.2                # How fast the power is corrected, percent for each rad of lag.
+    start_power: 10.0                   # Percent that gets a standing wheel moving.
+    max_power: 40.0                     # Never more than this many percent.
 
 lane_detector_node:
   ros__parameters:
@@ -12,6 +24,8 @@ lane_detector_node:
     lane_width_m: 0.40                  # Physical lane width used to scale pixel offsets.
     roi_top_fraction: 0.15              # Ignore this fraction of the image above the ROI.
     black_threshold: 70                 # Grayscale values at or below this count as lane tape.
+    max_relative_brightness: 0.7        # Also tape: darker than this share of the floor around it. 0 turns it off.
+    min_neighbour_contrast: 0.13        # Lane beside this one: its tape is at least this much darker than the floor. 0 turns it off.
     min_line_width_px: 2                # Minimum dark run width accepted as a lane marking.
     max_lane_width_fraction: 0.8         # Maximum lane-marking spacing as a fraction of image width.
     min_valid_rows: 8                   # Minimum valid scan rows required for a lane estimate.
@@ -20,7 +34,7 @@ obstacle_detector_node:
   ros__parameters:
     range_topic: ultrasonic/range       # Ultrasonic range input.
     obstacle_info_topic: obstacle_info  # Published obstacle state.
-    detection_range_m: 1.2            # Report obstacles at or nearer than this distance. The swerve below needs 0.59 m to miss a box (calculated).
+    detection_range_m: 1.2              # Report obstacles at or nearer than this distance.
 
 lane_controller_node:
   ros__parameters:
@@ -31,20 +45,20 @@ lane_controller_node:
     lane_change_active_topic: lane_change_active  # Lane-change state sent to the mission manager.
     cruise_speed_mps: 0.25                     # Forward speed during lane following and lane changes.
     lane_width_m: 0.40                         # Nominal lane width used by lane geometry.
-    lane_center_offset_factor: 0.0              # Signed lane-width fraction from center: positive left, negative right.
+    lane_center_offset_factor: 0.0             # Signed lane-width fraction from center: positive left, negative right.
     robot_width_m: 0.213                        # Robot body width used to calculate safe lane limits.
     lane_boundary_margin_m: 0.02               # Extra clearance from each lane boundary.
-    lane_change_length_m: 2.8                  # Longitudinal distance for the complete S-curve.
-    lane_change_approach_length_m: 1.3         # Distance over which the curve reaches obstacle clearance.
-    obstacle_pass_distance_m: 2.0              # Distance at which settling into the destination lane begins.
-    obstacle_clearance_shift_m: 0.30           # Lateral displacement maintained beside an obstacle.
-    lateral_gain: 2.5                          # Lane-follow correction gain for lateral offset.
-    heading_gain: 1.5                          # Lane-follow correction gain for heading error.
+    lane_change_length_m: 2.1                  # Longitudinal distance for the complete S-curve.
+    lane_change_approach_length_m: 0.75         # Distance over which the curve reaches obstacle clearance.
+    obstacle_pass_distance_m: 1.5              # Distance at which settling into the destination lane begins.
+    obstacle_clearance_shift_m: 0.32           # Lateral displacement maintained beside an obstacle.
+    lateral_gain: 5.0                          # Lane-follow correction gain for lateral offset.
+    heading_gain: 4.0                          # Lane-follow correction gain for heading error.
     lane_change_heading_gain: 8.0              # Heading gain while approaching/passing an obstacle.
-    lane_change_settle_heading_gain: 2.5        # Heading gain while returning to the destination lane.
-    max_angular_speed_rps: 0.30                # Absolute angular-speed limit for all control modes.
-    max_lane_follow_angular_speed_rps: 0.15     # Tighter angular-speed limit during normal lane following.
-    max_angular_acceleration_rps2: 0.8          # Maximum change in angular speed per second.
+    lane_change_settle_heading_gain: 6.0        # Heading gain while returning to the destination lane.
+    max_angular_speed_rps: 0.60                # Absolute angular-speed limit for all control modes.
+    max_lane_follow_angular_speed_rps: 0.30     # Tighter angular-speed limit during normal lane following.
+    max_angular_acceleration_rps2: 3.0          # Maximum change in angular speed per second.
     min_lane_speed_ratio: 0.8                   # Minimum speed fraction near a lane boundary.
     min_adjacent_confidence: 0.1                # Minimum detector confidence accepted for an adjacent lane.
     camera_lookahead_m: 0.54                    # Ground distance from the axle to where the camera reads the lane offset.
@@ -60,7 +74,7 @@ mission_manager_node:
     start_lane: right                   # Initial lane: right or left.
     min_adjacent_confidence: 0.1        # Minimum adjacent-lane confidence required to switch.
     clear_samples_required: 3           # Consecutive clear obstacle readings required before rearming.
-    rearm_distance_m: 2.2                # Minimum travel distance after a lane switch before rearming.
+    rearm_distance_m: 2.1                # Minimum travel distance after a lane switch before rearming.
     publish_rate_hz: 5.0                # Target-lane publication frequency.
 
 diff_drive_controller_node:
@@ -87,3 +101,5 @@ localization_node:
     wheel_track_m: 0.183
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5
+    position_from: filter               # filter: wheels and gyro. wheels: wheels alone; start_car.sh wheels_only:=true sets it.
+    encoder_cpr: 454.0

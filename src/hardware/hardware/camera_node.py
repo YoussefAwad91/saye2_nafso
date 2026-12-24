@@ -1,14 +1,17 @@
-"""Publish pictures from a USB webcam or a video file, each marked with the time it was taken."""
+"""Publish pictures from the Pi camera, a USB webcam or a video file, marked with their time."""
 
-# The car's own Camera Module 2 uses the camera_ros package instead.
+# ros2 run hardware camera_node --ros-args -p device:=rpicam         the car's Camera Module 2
 # ros2 run hardware camera_node --ros-args -p device:=0              USB webcam
 # ros2 run hardware camera_node --ros-args -p device:=/path/road.avi  video file, played in a loop
 # A webcam has another view: set camera_hfov_rad for the lane detector.
 
 import os
+import select
+import subprocess
 import time
 
 import cv2
+import numpy as np
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.duration import Duration
@@ -18,6 +21,45 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 
 SIZE = (640, 480)       # what the lane detector is set up for
+PI_CAMERA_DELAY = 0.028     # s from the sensor to us, 27 to 28 ms over 65 pictures on our Pi 5
+
+
+class PiCamera:
+    """The Pi camera through Raspberry Pi's own rpicam-vid, used like cv2.VideoCapture."""
+
+    # The 1640:1232 mode is the whole view. Without it the picture shows only the middle.
+    COMMAND = ['rpicam-vid', '--nopreview', '--timeout', '0', '--codec', 'yuv420', '--flush',
+               '--mode', '1640:1232', '--width', str(SIZE[0]), '--height', str(SIZE[1]),
+               '--verbose', '0', '--output', '-', '--framerate']
+    program = None
+
+    def open(self, frames_per_s):
+        self.program = subprocess.Popen(self.COMMAND + [str(frames_per_s)],
+                                        stdout=subprocess.PIPE, bufsize=0)
+
+    def isOpened(self):
+        return self.program is not None
+
+    def read(self):
+        count = SIZE[0] * SIZE[1] * 3 // 2
+        data = b''
+        while len(data) < count:
+            # A camera that comes loose leaves rpicam-vid running without pictures.
+            if not select.select([self.program.stdout], [], [], 3.0)[0]:
+                return False, None
+            part = self.program.stdout.read(count - len(data))
+            if not part:
+                return False, None
+            data += part
+        yuv = np.frombuffer(data, np.uint8).reshape(-1, SIZE[0])
+        return True, cv2.cvtColor(yuv, cv2.COLOR_YUV2BGR_I420)
+
+    def release(self):
+        if self.program:
+            self.program.kill()
+            self.program.stdout.close()
+            self.program.wait()
+            self.program = None
 
 
 class CameraNode(Node):
@@ -33,11 +75,15 @@ class CameraNode(Node):
             Image, self.declare_parameter('image_topic', 'camera/image_raw').value,
             qos_profile_sensor_data)
         self.is_file = os.path.isfile(self.device)
-        self.camera = cv2.VideoCapture()
-        # A webcam sets its own pace, because reading waits for the next picture. A file does not.
+        self.is_pi = self.device == 'rpicam'
+        self.camera = PiCamera() if self.is_pi else cv2.VideoCapture()
+        # A camera sets its own pace, because reading waits for the next picture. A file does not.
         self.create_timer(1.0 / self.frames_per_s if self.is_file else 0.001, self.take_picture)
 
     def open_camera(self):
+        if self.is_pi:
+            self.camera.open(self.frames_per_s)
+            return
         self.camera.open(int(self.device) if self.device.isdigit() else self.device,
                          cv2.CAP_ANY if self.is_file else cv2.CAP_V4L2)
         for name, value in ((cv2.CAP_PROP_FRAME_WIDTH, SIZE[0]),
@@ -60,14 +106,18 @@ class CameraNode(Node):
             return
         if frame.shape[1::-1] != SIZE:
             frame = cv2.resize(frame, SIZE, interpolation=cv2.INTER_AREA)
-        age = time.monotonic() - self.camera.get(cv2.CAP_PROP_POS_MSEC) * 1e-3
-        if self.is_file or not 0.0 <= age <= 1.0:
-            age = 0.0       # Files and some webcams give no time: use the moment of reading.
+        if self.is_pi:
+            age = PI_CAMERA_DELAY
+        else:
+            age = time.monotonic() - self.camera.get(cv2.CAP_PROP_POS_MSEC) * 1e-3
+            if self.is_file or not 0.0 <= age <= 1.0:
+                age = 0.0   # Files and some webcams give no time: use the moment of reading.
         message = Image(height=SIZE[1], width=SIZE[0], encoding='bgr8', step=3 * SIZE[0])
         message.header.frame_id = self.frame_id
         message.header.stamp = (self.get_clock().now() - Duration(seconds=age)).to_msg()
         message.data = frame.tobytes()
-        self.publisher.publish(message)
+        if self.context.ok():       # false while closing
+            self.publisher.publish(message)
 
 
 def main(args=None):

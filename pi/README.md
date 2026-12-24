@@ -25,21 +25,20 @@ It builds the driving programs without Gazebo. Log out and in once afterwards, s
 Put the car in the middle of the lane, then:
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-python3 pi/take_picture.py lane.jpg
+rpicam-still -n --mode 1640:1232 --width 640 --height 480 -o lane.jpg
 ```
 
 Copy it to your computer (`scp`) and send it to us. Both tapes should be visible and sharp.
 
 **Camera position to start with: lens 8.9 cm above the floor, tilted 20 degrees down from level.** The CAD has 27.5 degrees, and with that the real camera can't see the other lane. It works in simulation; it hasn't been tried on the real holder, so don't glue it.
 
-**No picture?** Follow [CAMERA.md](CAMERA.md). Nobody has tried this camera program on our Pi yet. Don't wait for it: steps 4 and 5 don't need the camera.
+**No picture?** Follow [CAMERA.md](CAMERA.md). Steps 4 and 5 don't need the camera.
 
 ## 4. Check the wheels
 
 Wheels off the ground. The ESP32 talks UART at 115200, over either connection. Use one, never both:
 
-- **Pins:** Pi pin 8 (TX) to ESP32 RX0 (GPIO 3), Pi pin 10 (RX) to ESP32 TX0 (GPIO 1), Pi pin 6 (GND) to ESP32 GND. Add `dtoverlay=uart0-pi5` to `/boot/firmware/config.txt` and reboot. The port is `/dev/ttyAMA0`: use it in the command below. `start_car.sh` finds it by itself.
+- **Pins:** Pi pin 32 (TX) to ESP32 RX2 (GPIO 16), Pi pin 33 (RX) to ESP32 D4 (GPIO 4), Pi pin 34 (GND) to ESP32 GND. Our Pi's pin 10 is stuck at 0 V, so don't use pins 8 and 10. `/boot/firmware/config.txt` needs `dtoverlay=uart4-pi5`, then a reboot. The port is `/dev/ttyAMA4`: use it in the command below. `start_car.sh` finds it by itself.
 - **USB cable:** nothing to set. The commands below find it.
 
 ```bash

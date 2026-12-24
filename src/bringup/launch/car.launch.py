@@ -5,10 +5,9 @@ With fake_esp:=true the same programs drive the simulated car, through a stand-i
 import importlib.util
 import os
 
-from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, Shutdown
-from launch.logging import get_logger
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -44,19 +43,6 @@ def simulated_car(context, setting, params):
              parameters=params + [{'port': setting('port')}])]
 
 
-def pi_camera():
-    """The ready-made program for the Raspberry Pi camera, or ours for a USB webcam."""
-    try:
-        get_package_share_directory('camera_ros')
-    except PackageNotFoundError:
-        get_logger().warning('camera_ros NOT FOUND: the Pi camera will not work. Trying a USB webcam instead. See pi/CAMERA.md')
-        return [Node(package='hardware', executable='camera_node', output='screen')]
-    # Without sensor_mode the picture shows only the middle of the view. RGB888 arrives in ROS as bgr8.
-    return [Node(package='camera_ros', executable='camera_node', output='screen',
-                 parameters=[{'width': 640, 'height': 480, 'sensor_mode': '1640:1232', 'format': 'RGB888',
-                              'frame_id': 'camera_link', 'FrameDurationLimits': [33333, 33333]}])]
-
-
 def launch_setup(context):
     def setting(name):
         return LaunchConfiguration(name).perform(context)
@@ -90,7 +76,8 @@ def launch_setup(context):
         programs.append(program('hardware', 'straight_test', distance_m=float(setting('straight'))))
     elif on('camera'):
         if not fake:
-            programs += pi_camera()
+            programs.append(Node(package='hardware', executable='camera_node', output='screen',
+                                 parameters=[{'device': setting('camera_device')}]))
         programs += [
             program('perception', 'lane_detector_node'),
             program('perception', 'obstacle_detector_node'),
@@ -111,6 +98,7 @@ def generate_launch_description():
         value('port', '/tmp/fake_esp', 'The ESP32, for example /dev/serial/by-id/NAME'),
         switch('fake_esp', 'false', 'Drive the simulated car through a stand-in for the ESP32'),
         switch('camera', 'true', 'false = no camera and no lane programs: only the link, to look at readings'),
+        value('camera_device', 'rpicam', 'The Pi camera. 0 = a USB webcam'),
         switch('wheels_only', 'true', 'Position from the wheels alone, while the IMU does not work'),
         switch('distance', 'true', 'false = Task 1 without the distance sensor: the car stops for nothing in front of it'),
         value('straight', '0', 'Instead of a task, drive straight for this many metres, without the camera'),

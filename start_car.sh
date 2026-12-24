@@ -4,10 +4,11 @@
 #   ./start_car.sh camera:=false                      only look at the ESP32's readings; the wheels stay off
 #   ./start_car.sh straight:=1.0                      one metre straight, without the camera
 #   ./start_car.sh task:=1 fake_esp:=true             the laptop: simulated car behind a fake ESP32
-# The ESP32 is found on USB, else on the Pi's pins (/dev/ttyAMA0). The real car also loads pi/car.yaml.
+# The ESP32 is found on USB, else on the Pi's pins (/dev/ttyAMA4). The real car also loads pi/car.yaml.
 #   other switches: port:=/dev/... extra_params:=FILE (in place of pi/car.yaml) build:=true (build:=only builds and stops) distance:=false
 set -eo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export PATH=/usr/bin:$PATH      # the system Python, not one from PlatformIO or conda
 WS=${AUTONOMOUS_WS:-$HOME/ros2_carlink}
 fake=false; port=; build=false; extra="$ROOT/pi/car.yaml"; pass=()
 for arg in "$@"; do
@@ -22,13 +23,11 @@ for arg in "$@"; do
 done
 
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
-# camera_ros, when it had to be built on the Pi
-[[ ! -f "$HOME/camera_ws/install/setup.bash" ]] || source "$HOME/camera_ws/install/setup.bash"
 python3 -c 'import serial' 2>/dev/null || { echo 'Missing python3-serial: run pi/setup.sh' >&2; exit 1; }
 mkdir -p "$WS"
 [[ -e "$WS/src" ]] || ln -s "$ROOT/src" "$WS/src"
 [[ "$(readlink -f "$WS/src")" == "$ROOT/src" ]] || { echo "Workspace $WS belongs to other source; set AUTONOMOUS_WS." >&2; exit 1; }
-if [[ "$build" != false || ! -f "$WS/install/setup.bash" || ( "$fake" == true && ! -d "$WS/install/gazebo" ) ]]; then
+if [[ "$build" != false || "$(head -n1 "$WS/install/hardware/lib/hardware/esp_link_node" 2>/dev/null)" != "#!/usr/bin/python3" || ( "$fake" == true && ! -d "$WS/install/gazebo" ) ]]; then
   skip=(--packages-skip gazebo)      # only the simulated car needs it
   [[ "$fake" != true ]] || skip=()
   (cd "$WS" && colcon build --symlink-install "${skip[@]}")
@@ -39,8 +38,8 @@ if [[ -z "$port" && "$fake" == true ]]; then port=/tmp/fake_esp_$$; fi
 if [[ -z "$port" ]]; then
   shopt -s nullglob
   found=(/dev/serial/by-id/*)
-  if [[ ${#found[@]} == 0 && -e /dev/ttyAMA0 ]]; then
-    found=(/dev/ttyAMA0)
+  if [[ ${#found[@]} == 0 && -e /dev/ttyAMA4 ]]; then
+    found=(/dev/ttyAMA4)
     echo "No USB serial device: using the ESP32 on the Pi's UART pins"
   fi
   if [[ ${#found[@]} != 1 ]]; then

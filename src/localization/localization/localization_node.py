@@ -24,7 +24,7 @@ class LocalizationNode(Node):
                         right_wheel_joint='right_wheel_joint', wheel_radius_m=.0435,
                         wheel_track_m=.177, update_rate_hz=50., sensor_timeout_sec=.3,
                         initial_x=.15, initial_y=0., initial_yaw=0., encoder_cpr=453.2,
-                        position_from='filter')   # 'filter': wheels and gyro. 'wheels': wheels alone, to compare
+                        position_from='filter')   # 'filter': wheels and gyro. 'wheels': wheels alone, works without a gyro
         for key, value in defaults.items():
             self.declare_parameter(key, value)
         self.cfg = {k: self.get_parameter(k).value for k in defaults}
@@ -40,7 +40,8 @@ class LocalizationNode(Node):
         self.pub = self.create_publisher(Odometry, self.cfg['odometry_topic'], 10)
         self.tf = TransformBroadcaster(self)
         self.create_subscription(JointState, self.cfg['joint_states_topic'], lambda msg: self.enqueue(msg, 'wheel'), 10)
-        self.create_subscription(Imu, self.cfg['imu_topic'], lambda msg: self.enqueue(msg, 'gyro'), qos_profile_sensor_data)
+        if 'gyro' in self.last:
+            self.create_subscription(Imu, self.cfg['imu_topic'], lambda msg: self.enqueue(msg, 'gyro'), qos_profile_sensor_data)
         self.create_timer(1/self.cfg['update_rate_hz'], self.publish)
 
     def reset(self):
@@ -49,7 +50,7 @@ class LocalizationNode(Node):
         self.gyro_calibration = []
         self.gyro_bias = None
         self.invalid = False
-        self.last = {'wheel': None, 'gyro': None}
+        self.last = {'wheel': None} if self.cfg['position_from'] == 'wheels' else {'wheel': None, 'gyro': None}
         self.pending = []
 
     def enqueue(self, msg, stream):
@@ -129,7 +130,7 @@ class LocalizationNode(Node):
                 return
             self.gyro_bias = sum(self.gyro_calibration)/len(self.gyro_calibration)
             self.get_logger().info(f'Stationary gyro bias calibrated: {self.gyro_bias:.6f} rad/s')
-        if self.accept(msg, 'gyro') is None or self.cfg['position_from'] == 'wheels':
+        if self.accept(msg, 'gyro') is None:
             return
         self.filter.rate_update(msg.angular_velocity.z-self.gyro_bias, max(variance, 1e-6))
 

@@ -93,16 +93,18 @@ def test_stationary_bias_calibration_gates_output_and_rejects_duplicates():
     assert abs(n.filter.state[3])<1e-9
 
 
-def test_wheels_only_ignores_the_gyro_but_still_needs_it_to_start():
+def test_wheels_only_works_without_a_gyro():
     turns=[]
     for choice in ('filter','wheels'):
         n,c=node(choice)
         for i in range(20):
             c.time=.04+.02*i
-            n.enqueue(wheel(.02*i),'wheel'); n.enqueue(gyro(.02*i),'gyro'); n.publish()
+            n.enqueue(wheel(.02*i),'wheel')
+            if choice=='filter': n.enqueue(gyro(.02*i),'gyro')
+            n.publish()
         turns.append(n.filter.state[2])
         assert n.messages
     assert turns[0]>.005 and turns[1]==0.
-    n,c=node('wheels'); c.time=.04
+    n,c=node('filter'); c.time=.04
     n.enqueue(wheel(0),'wheel'); n.publish()
-    assert not n.messages
+    assert not n.messages       # with the filter, no gyro still means no position

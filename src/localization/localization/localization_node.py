@@ -1,4 +1,5 @@
 """Source-stamped encoder/gyro fusion; truth and IMU orientation are unused."""
+import copy
 import math
 import heapq
 import itertools
@@ -24,7 +25,8 @@ class LocalizationNode(Node):
                         right_wheel_joint='right_wheel_joint', wheel_radius_m=.0435,
                         wheel_track_m=.177, update_rate_hz=50., sensor_timeout_sec=.3,
                         initial_x=.15, initial_y=0., initial_yaw=0., encoder_cpr=453.2,
-                        position_from='filter')   # 'filter': wheels and gyro. 'wheels': wheels alone, works without a gyro
+                        position_from='filter',   # 'filter': wheels and gyro. 'wheels': wheels alone, works without a gyro
+                        predict_to_now=False)     # True: move the newest estimate forward to this moment. For slow readings
         for key, value in defaults.items():
             self.declare_parameter(key, value)
         self.cfg = {k: self.get_parameter(k).value for k in defaults}
@@ -91,10 +93,16 @@ class LocalizationNode(Node):
         if not all(map(math.isfinite, rates)):
             return
         previous = self.last['wheel']
-        t = self.accept(msg, 'wheel')
-        if t is None:
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
+        if previous is not None and stamp <= previous:
             return
-        dt = t-previous if previous is not None else .02
+        alone = self.cfg['position_from'] == 'wheels'
+        if alone:       # the speeds are averages over the road just driven, so use them for that road too
+            self.set_motion(rates, stamp-previous if previous is not None else .02)
+        if self.accept(msg, 'wheel') is not None and not alone:
+            self.set_motion(rates, stamp-previous if previous is not None else .02)
+
+    def set_motion(self, rates, dt):
         r, track = self.cfg['wheel_radius_m'], self.cfg['wheel_track_m']
         q = 2*math.pi*r/self.cfg['encoder_cpr']
         displacement_var = q*q/6
@@ -146,25 +154,29 @@ class LocalizationNode(Node):
         if self.invalid or any(t is None or not 0 <= now-t <= self.cfg['sensor_timeout_sec'] for t in self.last.values()):
             return
         out = Odometry()
-        t = self.filter.time
+        estimate = self.filter
+        if self.cfg['predict_to_now']:
+            estimate = copy.deepcopy(self.filter)
+            estimate.predict_to(now)
+        t = estimate.time
         out.header.stamp.sec = int(t)
         out.header.stamp.nanosec = int((t-int(t))*1e9)
         out.header.frame_id = self.cfg['odom_frame']
         out.child_frame_id = self.cfg['base_frame']
-        x,y,yaw,omega = self.filter.state[:4]
+        x,y,yaw,omega = estimate.state[:4]
         out.pose.pose.position.x, out.pose.pose.position.y = float(x), float(y)
         out.pose.pose.orientation.z = math.sin(yaw/2)
         out.pose.pose.orientation.w = math.cos(yaw/2)
-        out.twist.twist.linear.x = self.filter.speed
+        out.twist.twist.linear.x = estimate.speed
         out.twist.twist.angular.z = float(omega)
         for i, ri in enumerate([0,1,5]):
             for j, rj in enumerate([0,1,5]):
-                out.pose.covariance[ri*6+rj] = float(self.filter.P[i,j])
+                out.pose.covariance[ri*6+rj] = float(estimate.P[i,j])
         for i in [2,3,4]:
             out.pose.covariance[i*6+i] = 1e6
             out.twist.covariance[i*6+i] = 1e6
-        out.twist.covariance[0] = self.filter.speed_var
-        out.twist.covariance[35] = float(self.filter.P[3,3])
+        out.twist.covariance[0] = estimate.speed_var
+        out.twist.covariance[35] = float(estimate.P[3,3])
         self.pub.publish(out)
         tf = TransformStamped()
         tf.header, tf.child_frame_id = out.header, out.child_frame_id

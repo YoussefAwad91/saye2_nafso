@@ -54,11 +54,12 @@ class WheelPower:
         self.trim = self.carry = 0.
 
     def learn(self, goal, speed, dt):
-        self.trim = max(-self.limit, min(self.limit, self.trim + self.gain * (goal - speed) * dt)) if goal else 0.
+        if goal:
+            self.trim = max(-self.limit, min(self.limit, self.trim + self.gain * (goal - speed) * dt))
 
     def percent(self, goal, speed):
         if not goal:
-            self.trim = self.carry = 0.
+            self.carry = 0.       # the trim stays: friction is the same after a short stop
             return 0
         way = math.copysign(1, goal)
         wanted = way * (self.per_speed * goal + self.trim)

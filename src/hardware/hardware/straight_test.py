@@ -1,4 +1,6 @@
-"""First test on the floor: drive straight for some metres without the camera, then stop and report."""
+"""First test on the floor: drive straight for some metres without the camera, then stop and report.
+
+It assumes the car starts facing along x, as car.launch.py does."""
 import math
 import signal
 
@@ -37,6 +39,8 @@ class StraightTest(Node):
                                        f'turned {math.degrees(self.pose[2] - self.start[2]):.1f} degrees. Measure the real distance')
             else:
                 command.linear.x = self.speed
+                # Back to the line it started on, as far as the wheels can tell.
+                command.angular.z = max(-.3, min(.3, -2. * (self.pose[2] - self.start[2]) - 2. * left))
         self.pub.publish(command)
 
 

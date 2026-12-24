@@ -31,9 +31,11 @@ if [[ -z "$port" ]]; then
 fi
 if [[ "$fake" != true ]]; then
   [[ -r "$port" && -w "$port" ]] || { echo "No permission for $port. Run: sudo usermod -aG dialout $USER, then log in again." >&2; exit 1; }
-  if pgrep -f 'lib/hardware/esp_link_node' >/dev/null; then
-    echo 'The car programs are already running. Stop them first with Ctrl+C in their window.' >&2; exit 1
-  fi
+  for pid in $(pgrep -f 'lib/hardware/esp_link_node'); do
+    if [[ -n "$(find "/proc/$pid/fd" -lname "$(readlink -f "$port")" 2>/dev/null)" ]]; then
+      echo 'The car programs are already running. Stop them first with Ctrl+C in their window.' >&2; exit 1
+    fi
+  done
 fi
 
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"

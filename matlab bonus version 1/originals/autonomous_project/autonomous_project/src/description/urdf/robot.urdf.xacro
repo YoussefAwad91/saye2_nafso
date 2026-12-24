@@ -1,0 +1,221 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="robot">
+
+  <!-- Every dimension and every sensor transform is read from robot_params.yaml.
+       Edit values there, not in this file. -->
+  <xacro:property name="cfg" value="${xacro.load_yaml('$(find description)/config/robot_params.yaml')}"/>
+  <xacro:property name="B" value="${cfg['base']}"/>
+  <xacro:property name="W" value="${cfg['wheels']}"/>
+  <xacro:property name="C" value="${cfg['casters']}"/>
+  <xacro:property name="S" value="${cfg['sensors']}"/>
+  <xacro:property name="BASE" value="${cfg['frames']['base']}"/>
+  <xacro:property name="ODOM" value="${cfg['frames']['odom']}"/>
+
+  <material name="chassis_mat"><color rgba="0.15 0.35 0.8 1"/></material>
+  <material name="wheel_mat"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="caster_mat"><color rgba="0.6 0.6 0.6 1"/></material>
+  <material name="sensor_mat"><color rgba="0.9 0.5 0.1 1"/></material>
+
+  <!-- ===================== Chassis ===================== -->
+  <link name="${BASE}">
+    <visual>
+      <origin xyz="0 0 ${B['z_offset']}"/>
+      <geometry><box size="${B['length']} ${B['width']} ${B['height']}"/></geometry>
+      <material name="chassis_mat"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${B['z_offset']}"/>
+      <geometry><box size="${B['length']} ${B['width']} ${B['height']}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${B['z_offset']}"/>
+      <mass value="${B['mass']}"/>
+      <inertia ixx="${B['mass']*(B['width']**2 + B['height']**2)/12}" ixy="0" ixz="0"
+               iyy="${B['mass']*(B['length']**2 + B['height']**2)/12}" iyz="0"
+               izz="${B['mass']*(B['length']**2 + B['width']**2)/12}"/>
+    </inertial>
+  </link>
+
+  <!-- ===================== Drive wheels ===================== -->
+  <xacro:macro name="wheel" params="side y_sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <geometry><cylinder radius="${W['radius']}" length="${W['width']}"/></geometry>
+        <material name="wheel_mat"/>
+      </visual>
+      <collision>
+        <geometry><cylinder radius="${W['radius']}" length="${W['width']}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${W['mass']}"/>
+        <inertia ixx="${W['mass']*(3*W['radius']**2 + W['width']**2)/12}" ixy="0" ixz="0"
+                 iyy="${W['mass']*(3*W['radius']**2 + W['width']**2)/12}" iyz="0"
+                 izz="${W['mass']*W['radius']**2/2}"/>
+      </inertial>
+    </link>
+    <!-- Link z axis is rotated onto +y, so a positive joint angle rolls the robot forward. -->
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="${BASE}"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="${W['x_offset']} ${y_sign*W['track']/2} 0" rpy="${-pi/2} 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+    <gazebo reference="${side}_wheel_link">
+      <mu1>${W['friction']}</mu1>
+      <mu2>${W['friction']}</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel side="left"  y_sign="1"/>
+  <xacro:wheel side="right" y_sign="-1"/>
+
+  <!-- ===================== Casters (frictionless balls) ===================== -->
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}_caster_link">
+      <visual>
+        <geometry><sphere radius="${C['radius']}"/></geometry>
+        <material name="caster_mat"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${C['radius']}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${C['mass']}"/>
+        <inertia ixx="${0.4*C['mass']*C['radius']**2}" ixy="0" ixz="0"
+                 iyy="${0.4*C['mass']*C['radius']**2}" iyz="0"
+                 izz="${0.4*C['mass']*C['radius']**2}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="${BASE}"/>
+      <child link="${name}_caster_link"/>
+      <origin xyz="${x} 0 ${C['radius'] - W['radius']}"/>
+    </joint>
+    <gazebo reference="${name}_caster_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:caster name="front" x="${C['x_offset']}"/>
+  <xacro:caster name="rear"  x="${-C['x_offset']}"/>
+
+  <!-- ===================== Sensor frames (poses from the YAML) ===================== -->
+  <xacro:macro name="sensor_mount" params="s">
+    <link name="${s['frame']}">
+      <visual>
+        <geometry><box size="0.02 0.02 0.02"/></geometry>
+        <material name="sensor_mat"/>
+      </visual>
+    </link>
+    <joint name="${s['frame']}_joint" type="fixed">
+      <parent link="${s['parent']}"/>
+      <child link="${s['frame']}"/>
+      <origin xyz="${s['x']} ${s['y']} ${s['z']}" rpy="${s['roll']} ${s['pitch']} ${s['yaw']}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:sensor_mount s="${S['camera']}"/>
+  <xacro:sensor_mount s="${S['imu']}"/>
+  <xacro:sensor_mount s="${S['ultrasonic']}"/>
+
+  <!-- ===================== Gazebo sensors ===================== -->
+  <!-- gz_frame_id makes each sensor message carry the URDF frame name, so TF lookups work. -->
+
+  <!-- Camera -->
+  <gazebo reference="${S['camera']['frame']}">
+    <sensor name="camera" type="camera">
+      <always_on>true</always_on>
+      <update_rate>${S['camera']['update_rate']}</update_rate>
+      <topic>camera/image_raw</topic>
+      <gz_frame_id>${S['camera']['frame']}</gz_frame_id>
+      <camera>
+        <horizontal_fov>${S['camera']['hfov']}</horizontal_fov>
+        <image>
+          <width>${S['camera']['width']}</width>
+          <height>${S['camera']['height']}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>${S['camera']['near']}</near>
+          <far>${S['camera']['far']}</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- IMU -->
+  <gazebo reference="${S['imu']['frame']}">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>${S['imu']['update_rate']}</update_rate>
+      <topic>imu/data</topic>
+      <gz_frame_id>${S['imu']['frame']}</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- Ultrasonic: narrow multi-ray lidar; gazebo converts the scan to sensor_msgs/Range -->
+  <gazebo reference="${S['ultrasonic']['frame']}">
+    <sensor name="ultrasonic" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>${S['ultrasonic']['update_rate']}</update_rate>
+      <topic>ultrasonic/scan</topic>
+      <gz_frame_id>${S['ultrasonic']['frame']}</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${S['ultrasonic']['samples']}</samples>
+            <resolution>1</resolution>
+            <min_angle>${-S['ultrasonic']['fov']/2}</min_angle>
+            <max_angle>${S['ultrasonic']['fov']/2}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${S['ultrasonic']['min_range']}</min>
+          <max>${S['ultrasonic']['max_range']}</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== Gazebo plugins ===================== -->
+  <gazebo>
+    <!-- Each wheel is driven by its inverse-kinematics velocity setpoint. -->
+    <plugin filename="gz-sim-joint-controller-system"
+            name="gz::sim::systems::JointController">
+      <joint_name>left_wheel_joint</joint_name>
+      <topic>/model/robot/joint/left_wheel_joint/cmd_vel</topic>
+    </plugin>
+    <plugin filename="gz-sim-joint-controller-system"
+            name="gz::sim::systems::JointController">
+      <joint_name>right_wheel_joint</joint_name>
+      <topic>/model/robot/joint/right_wheel_joint/cmd_vel</topic>
+    </plugin>
+
+    <!-- Preserve Gazebo ground-truth odometry and the actual robot TF. -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>${ODOM}</odom_frame>
+      <robot_base_frame>${BASE}</robot_base_frame>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <odom_topic>odom</odom_topic>
+      <tf_topic>tf</tf_topic>
+      <dimensions>2</dimensions>
+    </plugin>
+
+    <!-- Wheel joint angles/velocities = simulated wheel encoders -->
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+</robot>

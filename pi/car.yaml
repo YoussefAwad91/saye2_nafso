@@ -14,3 +14,7 @@ lane_detector_node:
 lane_controller_node:
   ros__parameters:
     camera_lookahead_m: 0.55        # axle to the floor where the lane offset is read, with this camera mount
+esp_link_node:
+  ros__parameters:
+    counts_per_turn: -454.0         # minus: on this car the counts go down when a wheel turns forward
+    start_power: 35.0               # percent. 20 was too weak to start one wheel, 35 starts both

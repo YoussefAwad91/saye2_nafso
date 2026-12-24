@@ -1,8 +1,14 @@
 """Publish pictures from the car's camera, each marked with the time it was taken."""
 
+# ros2 run hardware camera_node --ros-args -p source:=picamera2          Pi camera, Raspberry Pi OS
+# ros2 run hardware camera_node --ros-args -p source:=v4l2 -p device:=0  USB webcam
+# The device can also be a video file, to try the other programs without a camera.
+
+import os
 import signal
 import time
 
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
@@ -19,9 +25,12 @@ class PiCamera:
 
     FULL_VIEW = (1640, 1232)    # The sensor's own 640x480 mode sees only the middle, about 27 deg.
 
-    def __init__(self, frames_per_s, _index):
+    def __init__(self, frames_per_s, _device):
         from picamera2 import Picamera2
-        self.camera = Picamera2()
+        if not self.connected():
+            raise OSError('no Raspberry Pi camera found. Check the ribbon cable, then run: '
+                          'rpicam-hello --list-cameras')
+        self.camera = Picamera2()       # Pi cameras come before USB ones
         try:
             self.camera.configure(self.camera.create_video_configuration(
                 main={'size': SIZE, 'format': 'RGB888'},     # its name for blue, green, red
@@ -32,6 +41,11 @@ class PiCamera:
         except Exception:
             self.close()
             raise
+
+    @staticmethod
+    def connected():
+        from picamera2 import Picamera2
+        return any('/usb' not in camera['Id'] for camera in Picamera2.global_camera_info())
 
     def read(self):
         """Return a picture and its age in seconds."""
@@ -51,13 +65,15 @@ class PiCamera:
         self.camera.close()
 
 
-class UsbCamera:
-    """Any USB webcam, through OpenCV. Its view must be set in robot_params.yaml."""
+class OpenCvCamera:
+    """A USB webcam or a video file, through OpenCV. Set its view in robot_params.yaml."""
 
-    def __init__(self, frames_per_s, index):
+    def __init__(self, frames_per_s, device):
         import cv2
-        self.cv2 = cv2
-        self.camera = cv2.VideoCapture(index, cv2.CAP_V4L2)
+        self.cv2, self.device = cv2, device
+        self.file_pause = 1.0 / frames_per_s if os.path.isfile(device) else 0.0
+        self.camera = cv2.VideoCapture(int(device) if device.isdigit() else device,
+                                       cv2.CAP_ANY if self.file_pause else cv2.CAP_V4L2)
         for name, value in ((cv2.CAP_PROP_FRAME_WIDTH, SIZE[0]),
                             (cv2.CAP_PROP_FRAME_HEIGHT, SIZE[1]),
                             (cv2.CAP_PROP_FPS, frames_per_s), (cv2.CAP_PROP_BUFFERSIZE, 1)):
@@ -67,7 +83,9 @@ class UsbCamera:
         """Return a picture and its age in seconds."""
         good, frame = self.camera.read()
         if not good:
-            raise OSError('the USB camera gives no picture')
+            raise OSError(f'"{self.device}" gives no picture (camera missing, in use by another '
+                          'program, or the video ended)')
+        time.sleep(self.file_pause)
         if frame.shape[1::-1] != SIZE:
             frame = self.cv2.resize(frame, SIZE, interpolation=self.cv2.INTER_AREA)
         age = time.monotonic() - self.camera.get(self.cv2.CAP_PROP_POS_MSEC) * 1e-3
@@ -78,17 +96,39 @@ class UsbCamera:
         self.camera.release()
 
 
+def choose_camera(source):
+    """Return the camera class, and why it is not the Pi camera when 'auto' had to choose."""
+    if source not in ('auto', 'picamera2', 'v4l2'):
+        raise SystemExit(f"source must be auto, picamera2 or v4l2, not '{source}'")
+    why = 'no Raspberry Pi camera found'
+    if source != 'v4l2':
+        try:
+            if PiCamera.connected() or source == 'picamera2':
+                return PiCamera, ''
+        except ImportError as error:
+            why = (f'the Python package {error.name} is missing. Raspberry Pi OS: sudo apt '
+                   'install python3-picamera2. Ubuntu has no such package: see the camera report')
+        if source == 'picamera2':
+            raise SystemExit(f'Camera source picamera2: {why}')
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        raise SystemExit('Camera source v4l2: the Python package cv2 is missing. '
+                         'Run: sudo apt install python3-opencv')
+    return OpenCvCamera, why if source == 'auto' else ''
+
+
 class CameraNode(Node):
     """Publish bgr8 pictures, and open the camera again when it stops answering."""
 
     def __init__(self):
         super().__init__('camera_node')
-        source = self.declare_parameter('source', 'pi').value
-        if source not in ('pi', 'usb'):
-            raise ValueError("source must be 'pi' or 'usb'")
-        self.open_camera = PiCamera if source == 'pi' else UsbCamera
+        self.open_camera, why = choose_camera(self.declare_parameter('source', 'auto').value)
+        if why:
+            self.get_logger().warning(f'Using OpenCV instead of the Pi camera: {why}')
         self.frames_per_s = self.declare_parameter('frames_per_s', 30.0).value
-        self.usb_index = self.declare_parameter('usb_index', 0).value
+        self.device = self.declare_parameter(
+            'device', '0', ParameterDescriptor(dynamic_typing=True)).value
         self.frame_id = self.declare_parameter('frame_id', 'camera_link').value
         self.publisher = self.create_publisher(
             Image, self.declare_parameter('image_topic', 'camera/image_raw').value,
@@ -98,8 +138,11 @@ class CameraNode(Node):
     def take_picture(self):
         try:
             if self.camera is None:
-                self.camera = self.open_camera(self.frames_per_s, self.usb_index)
-            frame, age = self.camera.read()
+                self.camera = self.open_camera(self.frames_per_s, str(self.device))
+                frame, age = self.camera.read()
+                self.get_logger().info(f'Pictures from {self.open_camera.__name__}')
+            else:
+                frame, age = self.camera.read()
         except (RuntimeError, OSError, IndexError) as error:
             self.get_logger().error(f'No picture, trying again in 1 s: {error!r}')
             self.close_camera()

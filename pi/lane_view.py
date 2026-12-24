@@ -102,7 +102,9 @@ class Page(BaseHTTPRequestHandler):
 def main():
     use = settings()
     with open(os.path.join(get_package_share_directory('description'), 'config', 'robot_params.yaml')) as file:
-        camera = camera_mount(yaml.safe_load(file))
+        mount = camera_mount(yaml.safe_load(file))
+    camera = tuple(use.get(name, value) for name, value in zip(
+        ('camera_hfov_rad', 'camera_pitch_rad', 'camera_height_m'), mount))
     files = [word for name in FILES for word in ('--params-file', name)]
     programs = [subprocess.Popen(['ros2', 'run', *name, '--ros-args', *files, *more], start_new_session=True) for name, more in (
         (('hardware', 'camera_node'), ('-p', 'device:=rpicam')), (('perception', 'lane_detector_node'), ()))]

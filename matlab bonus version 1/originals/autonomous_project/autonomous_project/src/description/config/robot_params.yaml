@@ -1,0 +1,85 @@
+# =============================================================================
+# robot_params.yaml: single source of truth for robot geometry AND all sensor
+# transforms. Units: metres, radians, kilograms, seconds.
+#
+# Frame convention (REP-103): x forward, y left, z up. Roll/pitch/yaw are about
+# x/y/z of the parent frame. POSITIVE PITCH TILTS THE SENSOR'S X AXIS DOWNWARD.
+#
+# Sensor pose = transform from `parent` frame to the sensor `frame`.
+# Change a pose here and rebuild/relaunch; nothing else needs editing.
+# Values marked PLACEHOLDER must be replaced with your real hardware's values.
+# =============================================================================
+
+frames:
+  base: base_link        # Chassis frame at the drive-wheel axle midpoint and height.
+  odom: odom              # World-fixed odometry frame.
+
+base:                    # chassis box
+  length: 0.20           # Chassis length along x, in metres.
+  width: 0.12            # Chassis width along y, in metres.
+  height: 0.05           # Chassis height along z, in metres.
+  z_offset: 0.02         # Chassis centre height above base_link, in metres.
+  mass: 1.0              # Chassis mass, in kilograms.
+
+wheels:                  # two driven wheels, axle at base_link origin
+  radius: 0.035          # Drive-wheel radius, in metres.
+  width: 0.02            # Drive-wheel width, in metres.
+  mass: 0.1              # Mass of each drive wheel, in kilograms.
+  track: 0.16            # Distance between wheel centres along y, in metres.
+  x_offset: 0.0          # Drive axle offset along base_link x, in metres.
+  friction: 1.0           # Gazebo wheel-surface friction coefficient.
+
+casters:                 # two frictionless balls (front and rear) for stability
+  radius: 0.015           # Caster-ball radius, in metres.
+  mass: 0.02              # Mass of each caster ball, in kilograms.
+  x_offset: 0.08         # Front/rear caster distance from the origin along x, in metres.
+
+sensors:
+  camera:                # PLACEHOLDER pose/optics until the real camera is chosen
+    frame: camera_link   # TF frame name attached to the camera.
+    parent: base_link    # TF parent frame for the camera.
+    x: 0.08              # Camera x position in parent-frame metres.
+    y: 0.0               # Camera y position in parent-frame metres.
+    z: 0.12              # Camera z position in parent-frame metres.
+    roll: 0.0            # Camera roll relative to its parent, in radians.
+    pitch: 0.5236        # 30 deg downward so the lane tape is in view
+    yaw: 0.0             # Camera yaw relative to its parent, in radians.
+    update_rate: 30      # Simulated camera frame rate, in Hz.
+    width: 640            # Camera image width, in pixels.
+    height: 480           # Camera image height, in pixels.
+    hfov: 1.4            # Camera horizontal field of view, in radians.
+    near: 0.05           # Near clipping distance, in metres.
+    far: 10.0            # Far clipping distance, in metres.
+
+  imu:
+    frame: imu_link      # TF frame name attached to the IMU.
+    parent: base_link    # TF parent frame for the IMU.
+    x: 0.0               # IMU x position in parent-frame metres.
+    y: 0.0               # IMU y position in parent-frame metres.
+    z: 0.03              # IMU z position in parent-frame metres.
+    roll: 0.0            # IMU roll relative to its parent, in radians.
+    pitch: 0.0           # IMU pitch relative to its parent, in radians.
+    yaw: 0.0             # IMU yaw relative to its parent, in radians.
+    update_rate: 100     # Simulated IMU update frequency, in Hz.
+
+  ultrasonic:            # PLACEHOLDER values typical of an HC-SR04; use your datasheet
+    frame: ultrasonic_link  # TF frame name attached to the range sensor.
+    parent: base_link       # TF parent frame for the range sensor.
+    x: 0.105              # Sensor x position on the chassis front face, in metres.
+    y: 0.0               # Sensor y position in parent-frame metres.
+    z: 0.02              # Sensor z position in parent-frame metres.
+    roll: 0.0            # Sensor roll relative to its parent, in radians.
+    pitch: 0.0           # Sensor pitch relative to its parent, in radians.
+    yaw: 0.0             # Sensor yaw relative to its parent, in radians.
+    update_rate: 20      # Simulated range-sensor update frequency, in Hz.
+    fov: 0.26             # Total ultrasonic beam angle, in radians.
+    samples: 5            # Number of rays across the beam; the minimum becomes the range.
+    min_range: 0.02      # Minimum measurable distance, in metres.
+    max_range: 4.0       # Maximum measurable distance, in metres.
+
+  wheel_encoders:        # sim: wheel joint states on /joint_states act as encoders
+    left_joint: left_wheel_joint    # Joint name for the left wheel encoder.
+    right_joint: right_wheel_joint  # Joint name for the right wheel encoder.
+    left_frame: left_wheel_link     # TF frame name for the left wheel.
+    right_frame: right_wheel_link   # TF frame name for the right wheel.
+    ticks_per_rev: null             # Encoder ticks per revolution; set from hardware datasheet.

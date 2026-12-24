@@ -278,7 +278,7 @@ class Capture(Node):
             if self.last.get(topic)!=msg.data:
                 self.events.append(dict(topic=topic,value=msg.data,truth=self.truth[-1] if self.truth else None))
             self.last[topic]=msg.data
-        if self.truth and self.estimate and self.estimate[-1][1]>=10.0435 and self.last.get('mission_finished'):
+        if self.truth and self.last.get('mission_finished'):      # score_tuning.py checks the true position
             if self.finish_time is None:
                 self.finish_time=self.truth[-1][0]
             self.finished=self.truth[-1][0]-self.finish_time >= 1.

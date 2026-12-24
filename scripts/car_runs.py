@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The car's own programs on the simulated car, through the fake ESP32: full drives and stop tests.
 
-Usage: car_runs.py OUTPUT_FOLDER [--tasks 1 2] [--modes filter wheels] [--seeds 21 22 23] [--stops]
+Usage: car_runs.py OUTPUT_FOLDER [--tasks 1 2] [--modes filter wheels no_distance] [--seeds 21 22 23]
+                                 [--floor corridor] [--stops]
+no_distance is wheels only without the distance sensor (Task 1). The corridor floor adds pi/car.yaml, as on the car.
 One simulation at a time. Finished runs are kept, so the same line carries on where it stopped.
 """
 import argparse
@@ -18,6 +20,7 @@ from run_control import close_run, other_simulators
 from run_data import ROOT
 
 WHEELS_ONLY = ROOT / 'src/bringup/config/wheels_only.yaml'
+REAL_FLOOR = ROOT / 'pi/car.yaml'
 STOPS = ['lane program killed', 'link program killed', 'cable unplugged', 'distance sensor fails']
 
 
@@ -27,13 +30,13 @@ def launch(wheels_only, **values):
             f'wheels_only:={wheels_only}'] + [f'{k}:={v}' for k, v in values.items()]
 
 
-def drive(wheels_only, words):
+def drive(mode, words):
     """One recorded run by the usual evaluator, which only knows the simulation's own launch file."""
     start = subprocess.Popen
 
     def popen(command, *args, **kwargs):
         if command[:4] == ['ros2', 'launch', 'gazebo', 'sim.launch.py']:
-            command = launch(wheels_only) + [w for w in command[4:] if not w.startswith('camera:=')]
+            command = launch(str(mode != 'filter').lower(), distance=str(mode != 'no_distance').lower()) + [w for w in command[4:] if not w.startswith('camera:=')]
         return start(command, *args, **kwargs)
 
     subprocess.Popen = popen
@@ -45,8 +48,11 @@ def stop_test(kind, folder):
     """Drive Task 1, break one thing at 1.5 m, repair it 3 s later, and watch 4 s more."""
     import rclpy
     from nav_msgs.msg import Odometry
+    from rclpy.parameter import Parameter
+    from rclpy.parameter_client import AsyncParameterClient
     rclpy.init()
     node = rclpy.create_node('stop_test')
+    fake = AsyncParameterClient(node, 'fake_esp')
     path = []       # time, x, speed
     node.create_subscription(Odometry, 'evaluation/ground_truth', lambda m: path.append((
         m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m.pose.pose.position.x, m.twist.twist.linear.x)), 50)
@@ -59,20 +65,20 @@ def stop_test(kind, folder):
                 raise RuntimeError(f'{kind}: waited too long, x = {path[-1][1] if path else None}')
 
     def setting(name, value):
-        subprocess.run(['ros2', 'param', 'set', '/fake_esp', name, value], check=True, stdout=subprocess.DEVNULL)
+        fake.set_parameters([Parameter(name, value=value)])
 
     def kill(program):
         subprocess.run(['pkill', '-KILL', '-f', f'ros2_carlink/.*{program}'], check=True)
 
     breaks = {'lane program killed': lambda: kill('lane_controller_node'), 'link program killed': lambda: kill('esp_link_node'),
-              'cable unplugged': lambda: setting('unplugged', 'true'), 'distance sensor fails': lambda: setting('range_works', 'false')}
-    repairs = {'cable unplugged': lambda: setting('unplugged', 'false'), 'distance sensor fails': lambda: setting('range_works', 'true')}
+              'cable unplugged': lambda: setting('unplugged', True), 'distance sensor fails': lambda: setting('range_works', False)}
+    repairs = {'cable unplugged': lambda: setting('unplugged', False), 'distance sensor fails': lambda: setting('range_works', True)}
     log = (folder / f"stop-{kind.replace(' ', '-')}.log").open('w')
     process = subprocess.Popen(launch('true', task=1), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        until(lambda: path and path[-1][1] > 1.5)
+        until(lambda: path and path[-1][1] > 1.5 and fake.services_are_ready())
+        broken = path[-1]
         breaks[kind]()
-        broken = path[-1]       # taken after the command returned, so its own delay is not counted
         until(lambda: path[-1][0] > broken[0] + 3 or process.poll() is not None)
         at_rest = next((p for p in path if p[0] >= broken[0] and abs(p[2]) < .01), None)
         rest_x = path[-1][1]
@@ -144,8 +150,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
     parser.add_argument('--tasks', type=int, nargs='+', default=[1, 2])
-    parser.add_argument('--modes', nargs='+', choices=['filter', 'wheels'], default=['filter', 'wheels'])
+    parser.add_argument('--modes', nargs='+', choices=['filter', 'wheels', 'no_distance'], default=['filter', 'wheels'])
     parser.add_argument('--seeds', type=int, nargs='+', default=[21, 22, 23])
+    parser.add_argument('--floor', choices=['plain', 'corridor'], default='plain')
     parser.add_argument('--stops', action='store_true', help='the stop tests instead of full drives')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -156,12 +163,14 @@ def main():
         return
     import run_plots
     for seed, task, mode in [(s, t, m) for s in args.seeds for t in args.tasks for m in args.modes]:
-        folder = args.output / f"{mode}_task{task}_{seed}"
+        folder = args.output / f"{mode}_task{task}_{seed}{'_corridor' if args.floor == 'corridor' else ''}"
         samples = folder / f'task{task}-true-{seed}-samples.jsonl'
         if not samples.with_name(samples.name.replace('samples.jsonl', 'summary.json')).exists():
             folder.mkdir(exist_ok=True)
-            alone(['--one', str(mode == 'wheels').lower(), '--task', str(task), '--noisy', 'true', '--seed', str(seed), '--output', str(folder)]
-                  + (['--extra-params', str(WHEELS_ONLY)] if mode == 'wheels' else []), folder / 'batch.log')
+            extra = folder / 'extra.yaml'
+            extra.write_text((WHEELS_ONLY.read_text() if mode != 'filter' else '') + (REAL_FLOOR.read_text() if args.floor == 'corridor' else ''))
+            alone(['--one', mode, '--task', str(task), '--noisy', 'true', '--seed', str(seed), '--output', str(folder),
+                   '--floor', args.floor] + (['--extra-params', str(extra)] if extra.read_text() else []), folder / 'batch.log')
         try:
             result = run_plots.analyse(samples)[2]
         except (IndexError, ValueError):

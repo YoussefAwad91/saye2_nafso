@@ -12,7 +12,7 @@ def node(position_from='filter'):
                wheel_radius_m=.0435,wheel_track_m=.177,encoder_cpr=453.2,
                left_wheel_joint='left_wheel_joint',right_wheel_joint='right_wheel_joint',
                odom_frame='odom',base_frame='localization/base_link',
-               position_from=position_from)
+               position_from=position_from,predict_to_now=False)
     clock=SimpleNamespace(time=0.)
     n.get_clock=lambda:SimpleNamespace(now=lambda:SimpleNamespace(nanoseconds=int(clock.time*1e9)))
     n.get_logger=lambda:SimpleNamespace(error=lambda text:None,info=lambda text:None)
@@ -108,3 +108,17 @@ def test_wheels_only_works_without_a_gyro():
     n,c=node('filter'); c.time=.04
     n.enqueue(wheel(0),'wheel'); n.publish()
     assert not n.messages       # with the filter, no gyro still means no position
+
+
+def test_estimate_can_be_moved_forward_to_now():
+    x=[]
+    for ahead in (False,True):
+        n,c=node('wheels'); n.cfg['predict_to_now']=ahead
+        for i in range(4):
+            c.time=.04+.1*i; n.enqueue(wheel(.1*i),'wheel'); n.publish()
+        c.time=.44; n.publish()
+        out=n.messages[-1]
+        x.append(out.pose.pose.position.x)
+        assert abs(out.header.stamp.sec+out.header.stamp.nanosec*1e-9-(.44 if ahead else .3))<1e-6
+        assert abs(n.filter.time-.3)<1e-9       # the filter itself still waits for the readings
+    assert abs(x[1]-x[0]-.14*5*.0435)<1e-6

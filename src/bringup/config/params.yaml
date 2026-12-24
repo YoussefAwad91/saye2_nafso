@@ -103,3 +103,4 @@ localization_node:
     sensor_timeout_sec: 0.5
     position_from: filter               # filter: wheels and gyro. wheels: wheels alone; wheels_only:=true (the default) sets it.
     encoder_cpr: 454.0
+    predict_to_now: true                # The ESP32 sends ten readings a second, so the last one is up to 0.2 s old.

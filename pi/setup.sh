@@ -11,7 +11,8 @@ if [[ ! -f /opt/ros/jazzy/setup.bash ]]; then
 fi
 sudo apt-get update
 sudo apt-get install -y python3-colcon-common-extensions build-essential python3-serial python3-opencv \
-  python3-numpy python3-yaml ros-jazzy-cv-bridge ros-jazzy-tf2-ros ros-jazzy-xacro ros-jazzy-robot-state-publisher ros-jazzy-camera-ros
+  python3-numpy python3-yaml ros-jazzy-cv-bridge ros-jazzy-tf2-ros ros-jazzy-xacro ros-jazzy-robot-state-publisher
+[[ -d ~/camera_ws/install ]] || sudo apt-get install -y ros-jazzy-camera-ros      # unless built from source: pi/CAMERA.md
 sudo usermod -aG dialout "$USER"      # the right to use the ESP32's cable
 "$ROOT/start_car.sh" build:=only
 echo 'Built. Log out and in once, then: python3 pi/take_picture.py'

@@ -39,7 +39,7 @@ Copy it to your computer (`scp`) and send it to us. Both tapes should be visible
 
 Wheels off the ground. The ESP32 talks UART at 115200, over either connection. Use one, never both:
 
-- **Pins:** Pi pin 8 (TX) to ESP32 RX0 (GPIO 3), Pi pin 10 (RX) to ESP32 TX0 (GPIO 1), Pi pin 6 (GND) to ESP32 GND. Add `dtoverlay=uart0-pi5` to `/boot/firmware/config.txt` and reboot. The port is `/dev/ttyAMA0`: use it in the command below, and add `port:=/dev/ttyAMA0` to every `start_car.sh` command.
+- **Pins:** Pi pin 8 (TX) to ESP32 RX0 (GPIO 3), Pi pin 10 (RX) to ESP32 TX0 (GPIO 1), Pi pin 6 (GND) to ESP32 GND. Add `dtoverlay=uart0-pi5` to `/boot/firmware/config.txt` and reboot. The port is `/dev/ttyAMA0`: use it in the command below. `start_car.sh` finds it by itself.
 - **USB cable:** nothing to set. The commands below find it.
 
 ```bash
@@ -55,10 +55,12 @@ There is no speed to tune. The Pi works out the power from the motor's 1067 RPM 
 Someone holds the phone, ready to press STOP.
 
 ```bash
-./start_car.sh straight:=1.0 extra_params:=$PWD/pi/car.yaml
+./start_car.sh straight:=1.0
 ```
 
 It counts the wheel encoders, not time: one turn is 454 counts and 26.7 cm, so one metre is about 1700 counts. Measure the real distance and compare it with what the program says. Within 5 cm is good.
+
+The car steers back to its line on the way.
 
 **The motors hum but the car doesn't move?** They need a stronger first push. Add this to `pi/car.yaml` and try 15:
 
@@ -71,7 +73,7 @@ esp_link_node:
 ## 6. Task 1
 
 ```bash
-./start_car.sh task:=1 distance:=false extra_params:=$PWD/pi/car.yaml
+./start_car.sh task:=1 distance:=false
 ```
 
 `distance:=false` ignores the distance sensor, so **the car will not stop for anything in front of it.** Ctrl+C stops the car.

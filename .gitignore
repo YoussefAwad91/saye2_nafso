@@ -5,3 +5,4 @@ log
 __pycache__
 Project_description.md
 results
+firmware/rover/wifi_local.h

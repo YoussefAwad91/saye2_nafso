@@ -1,0 +1,4 @@
+# Added by wheels_only:=true. The gyro is not read at all.
+localization_node:
+  ros__parameters:
+    position_from: wheels

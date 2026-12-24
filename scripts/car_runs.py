@@ -45,8 +45,11 @@ def stop_test(kind, folder):
     """Drive Task 1, break one thing at 1.5 m, repair it 3 s later, and watch 4 s more."""
     import rclpy
     from nav_msgs.msg import Odometry
+    from rclpy.parameter import Parameter
+    from rclpy.parameter_client import AsyncParameterClient
     rclpy.init()
     node = rclpy.create_node('stop_test')
+    fake = AsyncParameterClient(node, 'fake_esp')
     path = []       # time, x, speed
     node.create_subscription(Odometry, 'evaluation/ground_truth', lambda m: path.append((
         m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m.pose.pose.position.x, m.twist.twist.linear.x)), 50)
@@ -59,20 +62,20 @@ def stop_test(kind, folder):
                 raise RuntimeError(f'{kind}: waited too long, x = {path[-1][1] if path else None}')
 
     def setting(name, value):
-        subprocess.run(['ros2', 'param', 'set', '/fake_esp', name, value], check=True, stdout=subprocess.DEVNULL)
+        fake.set_parameters([Parameter(name, value=value)])
 
     def kill(program):
         subprocess.run(['pkill', '-KILL', '-f', f'ros2_carlink/.*{program}'], check=True)
 
     breaks = {'lane program killed': lambda: kill('lane_controller_node'), 'link program killed': lambda: kill('esp_link_node'),
-              'cable unplugged': lambda: setting('unplugged', 'true'), 'distance sensor fails': lambda: setting('range_works', 'false')}
-    repairs = {'cable unplugged': lambda: setting('unplugged', 'false'), 'distance sensor fails': lambda: setting('range_works', 'true')}
+              'cable unplugged': lambda: setting('unplugged', True), 'distance sensor fails': lambda: setting('range_works', False)}
+    repairs = {'cable unplugged': lambda: setting('unplugged', False), 'distance sensor fails': lambda: setting('range_works', True)}
     log = (folder / f"stop-{kind.replace(' ', '-')}.log").open('w')
     process = subprocess.Popen(launch(False, task=1, wheels_only='true'), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     try:
-        until(lambda: path and path[-1][1] > 1.5)
+        until(lambda: path and path[-1][1] > 1.5 and fake.services_are_ready())
+        broken = path[-1]
         breaks[kind]()
-        broken = path[-1]       # taken after the command returned, so its own delay is not counted
         until(lambda: path[-1][0] > broken[0] + 3 or process.poll() is not None)
         at_rest = next((p for p in path if p[0] >= broken[0] and abs(p[2]) < .01), None)
         rest_x = path[-1][1]

@@ -302,6 +302,7 @@ def main(args=None):
         while rclpy.ok() and not closing:
             executor.spin_once(timeout_sec=0.1)
     finally:
+        os.unlink(node.path)
         node.destroy_node()
         rclpy.try_shutdown()
 

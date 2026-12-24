@@ -4,6 +4,7 @@ It takes control once, at the first wheel command that is not zero. After any fa
 stopped until it is started again: nothing in here can switch the wheels back on by itself.
 """
 import math
+import os
 import signal
 import time
 
@@ -83,6 +84,9 @@ class EspLinkNode(Node):
         self.cfg = {k: self.get_parameter(k).value for k in defaults}
         self.joints = [self.cfg['left_wheel_joint'], self.cfg['right_wheel_joint']]
         self.simulated = self.get_parameter('use_sim_time').value
+        give_up = time.monotonic() + 5
+        while not os.path.exists(self.cfg['port']) and time.monotonic() < give_up:
+            time.sleep(.1)              # the stand-in, or a board just plugged in, may still be starting
         self.rover = CarLink(self.cfg['port'])
         self.wheels = [WheelPower(*[self.cfg[k] for k in ('power_per_speed', 'power_trim_gain', 'start_power', 'max_power')])
                        for _ in range(2)]

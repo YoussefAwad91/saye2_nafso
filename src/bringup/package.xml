@@ -14,7 +14,6 @@
 
   <exec_depend>interfaces</exec_depend>
   <exec_depend>description</exec_depend>
-  <exec_depend>gazebo</exec_depend>
   <exec_depend>perception</exec_depend>
   <exec_depend>localization</exec_depend>
   <exec_depend>control</exec_depend>

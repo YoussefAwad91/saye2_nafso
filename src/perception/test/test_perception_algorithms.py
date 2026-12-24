@@ -1,11 +1,19 @@
 import math
+from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 
-from perception.lane_detector_node import _estimate_lane, _estimate_lanes, _summarize_lane
+import yaml
+
+from perception.lane_detector_node import (_estimate_lane, _estimate_lanes, _summarize_lane,
+                                           camera_mount)
 from perception.obstacle_detector_node import _interpret_range
+
+SRC = Path(__file__).resolve().parents[2]
+# View across, tilt and height of the camera that the drawn pictures below assume.
+CAMERA = (1.4, .480, .0875)
 
 
 def _perspective(image):
@@ -29,7 +37,7 @@ def test_lane_offset_is_positive_when_lane_is_left():
     image = _image_with_lane((40, 25), (40, 119), (240, 25), (240, 119))
 
     detected, offset, heading, confidence = _estimate_lane(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert detected
     assert offset > 0.0
@@ -41,7 +49,7 @@ def test_lane_heading_is_positive_when_lane_points_left():
     image = _image_with_lane((100, 25), (70, 119), (220, 25), (310, 119))
 
     detected, _, heading, _ = _estimate_lane(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert detected
     assert heading > 0.0
@@ -51,7 +59,7 @@ def test_lane_detector_returns_not_detected_without_dark_boundaries():
     image = np.full((120, 320, 3), 220, dtype=np.uint8)
 
     detected, offset, heading, confidence = _estimate_lane(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert not detected
     assert (offset, heading, confidence) == (0.0, 0.0, 0.0)
@@ -63,7 +71,7 @@ def test_lane_detector_selects_centered_pair_from_three_markings():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     detected, offset, _, _ = _estimate_lane(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert detected
     assert abs(offset) < 0.01
@@ -75,7 +83,7 @@ def test_lane_detector_reports_available_adjacent_lanes():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert current[0]
     assert abs(current[1]) < 0.01
@@ -91,7 +99,7 @@ def test_lane_detector_marks_adjacent_lane_unavailable_without_boundaries():
         cv2.line(image, (x, 25), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.2, 70, 2, 0.8, 8, CAMERA)
 
     assert current[0]
     assert not left[0]
@@ -105,7 +113,7 @@ def test_lane_detector_finds_neighbor_visible_only_in_upper_image():
         cv2.line(image, (x, 5), (x, 119), (0, 0, 0), 3)
 
     current, left, right = _estimate_lanes(
-        _perspective(image), 0.4, 0.15, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.15, 70, 2, 0.8, 8, CAMERA)
 
     assert current[0]
     assert left[0]
@@ -120,7 +128,7 @@ def test_lane_detector_detects_perspective_boundaries_in_upper_roi():
     cv2.line(image, (180, 35), (319, 150), (0, 0, 0), 4)
 
     detected, _, _, _ = _estimate_lane(
-        _perspective(image), 0.4, 0.35, 70, 2, 0.8, 8)
+        _perspective(image), 0.4, 0.35, 70, 2, 0.8, 8, CAMERA)
 
     assert detected
 
@@ -148,7 +156,8 @@ def test_metric_heading_separates_perspective_offset_from_yaw():
                     239.5 + focal * (height * math.cos(pitch) - x * math.sin(pitch)) / depth)
                 centers.append((u_left + u_right) / 2)
                 widths.append(u_right - u_left)
-            detected, _, actual, _ = _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480)
+            detected, _, actual, _ = _summarize_lane(
+                rows, centers, widths, 319.5, .4, 8, 480, CAMERA)
             assert detected and actual == pytest.approx(heading, abs=1e-12)
 
 
@@ -162,7 +171,7 @@ def test_lane_summary_rejects_impossible_rows_and_widths():
             ([1.] * 8, good_centers, list(range(100, 108))),
             (good_rows, good_centers, list(range(108, 100, -1))),
             (good_rows, [100.] * 7, [100.] * 8)]:
-        assert not _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480)[0]
+        assert not _summarize_lane(rows, centers, widths, 319.5, .4, 8, 480, CAMERA)[0]
 
 
 def _road_with_a_pale_far_tape():
@@ -178,7 +187,7 @@ def _road_with_a_pale_far_tape():
 
 
 def test_a_pale_far_tape_is_found_by_comparing_it_with_the_floor():
-    arguments = (_road_with_a_pale_far_tape(), 0.4, 0.15, 70, 2, 0.8, 8)
+    arguments = (_road_with_a_pale_far_tape(), 0.4, 0.15, 70, 2, 0.8, 8, CAMERA)
     assert not _estimate_lanes(*arguments)[1][0]
     current, left, _ = _estimate_lanes(*arguments, max_relative_brightness=0.7)
     assert current[0] and left[0]
@@ -187,7 +196,8 @@ def test_a_pale_far_tape_is_found_by_comparing_it_with_the_floor():
 def test_uneven_light_alone_is_not_taken_for_tape():
     image = np.repeat(np.linspace(90, 230, 200).astype(np.uint8)[None, :], 120, axis=0)
     image = np.repeat(image[:, :, None], 3, axis=2)
-    lanes = _estimate_lanes(image, 0.4, 0.15, 70, 2, 0.8, 8, max_relative_brightness=0.7)
+    lanes = _estimate_lanes(
+        image, 0.4, 0.15, 70, 2, 0.8, 8, CAMERA, max_relative_brightness=0.7)
     assert not any(lane[0] for lane in lanes)
 
 
@@ -206,9 +216,51 @@ def _road(third_tape, floor=70, tape=25):
 
 
 def test_a_tape_the_rows_miss_is_found_one_lane_width_away():
-    plain = (0.4, 0.15, 35, 2, 0.8, 8)
+    plain = (0.4, 0.15, 35, 2, 0.8, 8, CAMERA)
     assert not _estimate_lanes(_road(52), *plain)[1][0]
     current, left, right = _estimate_lanes(_road(52), *plain, min_neighbour_contrast=0.13)
     assert current[0] and left[0] and not right[0]
     assert left[1] == pytest.approx(current[1] + 0.4)
     assert not _estimate_lanes(_road(None), *plain, min_neighbour_contrast=0.13)[1][0]
+
+
+def _settings(path):
+    return yaml.safe_load((SRC / path).read_text())
+
+
+def _road_picture(camera, offset, heading, tapes):
+    """Draw the taped floor as this camera sees it. offset: car left of its lane centre."""
+    hfov, pitch, height = camera
+    focal = 320 / math.tan(hfov / 2)
+    right, down = np.meshgrid((np.arange(640) - 319.5) / focal, (np.arange(480) - 239.5) / focal)
+    fall = math.sin(pitch) + down * math.cos(pitch)
+    away = height / np.maximum(fall, 1e-3)
+    ahead = away * (math.cos(pitch) - down * math.sin(pitch))
+    across = offset + ahead * math.sin(heading) - away * right * math.cos(heading)
+    image = np.full((480, 640), 150, np.uint8)
+    for tape in tapes:
+        image[(fall > 1e-3) & (np.abs(across - tape) < .01)] = 25
+    return np.repeat(image[:, :, None], 3, axis=2)
+
+
+def test_the_cars_own_camera_sees_the_lane_beside_it():
+    camera = camera_mount(_settings('description/config/robot_params.yaml'))
+    settings = _settings('gazebo/config/sim_params.yaml')
+    use = settings['lane_detector_node']['ros__parameters']
+    arguments = (use['lane_width_m'], use['roi_top_fraction'], use['black_threshold'],
+                 use['min_line_width_px'], use['max_lane_width_fraction'], use['min_valid_rows'],
+                 camera, use['max_relative_brightness'], use['min_neighbour_contrast'])
+    looks_ahead = settings['lane_controller_node']['ros__parameters']['camera_lookahead_m']
+    for offset in (-.05, 0., .05):
+        for heading in (-.04, 0., .04):
+            both = _road_picture(camera, offset, heading, (-.2, .2, .6))
+            current, left, right = _estimate_lanes(both, *arguments)
+            assert current[0] and left[0] and not right[0]
+            assert current[2] == pytest.approx(-heading, abs=.01)
+            assert left[1] - current[1] == pytest.approx(.4, abs=.05)      # read further ahead
+            # The controller must be told where along the road this offset was read.
+            camera_x = .179
+            expected = -offset - (looks_ahead - camera_x) * math.sin(heading)
+            assert current[1] == pytest.approx(expected, abs=.005)
+            alone = _road_picture(camera, offset, heading, (-.2, .2))
+            assert not _estimate_lanes(alone, *arguments)[1][0]

@@ -2,6 +2,8 @@
 
 A small car with two driven rear wheels and a front caster follows black tape using a camera.
 
+**On the Raspberry Pi, start with [pi/README.md](pi/README.md).** The ESP32 firmware, its phone page and the USB link are in [firmware/README.md](firmware/README.md).
+
 - **Task 1:** follow a single 10 m lane.
 - **Task 2:** start in the right lane of a 10 m two-lane track and change lanes around two boxes.
 

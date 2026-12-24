@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Start the car on the Raspberry Pi, or the same programs on the simulated car.
-#   ./start_car.sh task:=1 wheels_only:=true          the real car
+#   ./start_car.sh task:=1                            the real car
 #   ./start_car.sh camera:=false                      only look at the ESP32's readings; the wheels stay off
-#   ./start_car.sh straight:=1.0 wheels_only:=true    one metre straight, without the camera
+#   ./start_car.sh straight:=1.0                      one metre straight, without the camera
 #   ./start_car.sh task:=1 fake_esp:=true             the laptop: simulated car behind a fake ESP32
-#   other switches: port:=/dev/... build:=true
+#   other switches: port:=/dev/... build:=true (build:=only builds and stops) distance:=false
 set -eo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 WS=${AUTONOMOUS_WS:-$HOME/ros2_carlink}
@@ -18,6 +18,18 @@ for arg in "$@"; do
     *) echo "Not a switch: $arg (they look like name:=value)" >&2; exit 2 ;;
   esac
 done
+
+source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
+python3 -c 'import serial' 2>/dev/null || { echo 'Missing python3-serial: run pi/setup.sh' >&2; exit 1; }
+mkdir -p "$WS"
+[[ -e "$WS/src" ]] || ln -s "$ROOT/src" "$WS/src"
+[[ "$(readlink -f "$WS/src")" == "$ROOT/src" ]] || { echo "Workspace $WS belongs to other source; set AUTONOMOUS_WS." >&2; exit 1; }
+if [[ "$build" != false || ! -f "$WS/install/setup.bash" || ( "$fake" == true && ! -d "$WS/install/gazebo" ) ]]; then
+  skip=(--packages-skip gazebo)      # only the simulated car needs it
+  [[ "$fake" != true ]] || skip=()
+  (cd "$WS" && colcon build --symlink-install "${skip[@]}")
+fi
+[[ "$build" != only ]] || exit 0
 
 if [[ -z "$port" && "$fake" == true ]]; then port=/tmp/fake_esp_$$; fi
 if [[ -z "$port" ]]; then
@@ -38,14 +50,6 @@ if [[ "$fake" != true ]]; then
   done
 fi
 
-source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
-python3 -c 'import serial' 2>/dev/null || { echo 'Missing python3-serial: sudo apt install python3-serial' >&2; exit 1; }
-mkdir -p "$WS"
-[[ -e "$WS/src" ]] || ln -s "$ROOT/src" "$WS/src"
-[[ "$(readlink -f "$WS/src")" == "$ROOT/src" ]] || { echo "Workspace $WS belongs to other source; set AUTONOMOUS_WS." >&2; exit 1; }
-if [[ "$build" == true || ! -f "$WS/install/setup.bash" ]]; then
-  (cd "$WS" && colcon build --symlink-install)
-fi
 source "$WS/install/setup.bash"
 echo "ESP32: $port   $([[ "$fake" == true ]] && echo '(simulated)')   Ctrl+C stops the car"
 exec ros2 launch bringup car.launch.py port:="$port" "${pass[@]}"

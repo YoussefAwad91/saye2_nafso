@@ -365,7 +365,8 @@ def test_fixed_later_finish_keeps_switch_and_lane_guards():
     from nav_msgs.msg import Odometry
     from unittest.mock import Mock
     node = S(finished=False, completed_switches=2, required_switches=2, lane_change_active=False,
-             target_lane=0, finish_x=10.55, _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(),
+             target_lane=0, finish_x=10.55, finish_by_distance=False, travelled=None, latest_position=None,
+             _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(),
              get_logger=lambda: Mock())
     msg = Odometry()
     for x in [10.0435, 10.5, 10.549]:
@@ -387,3 +388,17 @@ def test_fixed_later_finish_keeps_switch_and_lane_guards():
     node.target_lane = 0
     MissionManagerNode._on_odometry(node, msg)
     assert node.finished
+
+
+def test_without_a_gyro_the_finish_is_the_distance_driven():
+    from control.mission_manager_node import MissionManagerNode
+    from nav_msgs.msg import Odometry
+    from unittest.mock import Mock
+    node = S(finished=False, completed_switches=0, required_switches=0, lane_change_active=False,
+             target_lane=0, finish_x=10.55, finish_by_distance=True, travelled=None, latest_position=None,
+             _stamp=MissionManagerNode._stamp, _maybe_rearm=Mock(), get_logger=lambda: Mock())
+    msg = Odometry()
+    for x, y, finished in ((.15, 0., False), (8.15, 6., False), (8.45, 6.4, True)):     # 10 m, then .5 m more
+        msg.pose.pose.position.x, msg.pose.pose.position.y = x, y
+        MissionManagerNode._on_odometry(node, msg)
+        assert node.finished == finished

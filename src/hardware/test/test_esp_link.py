@@ -1,6 +1,5 @@
 """The link's decisions, and the fake ESP32's rules against Hamza's own control.h."""
 import math
-import os
 from pathlib import Path
 import random
 import subprocess
@@ -61,20 +60,19 @@ def test_power_average_is_right_between_whole_percents():
 def firmware(tmp_path_factory):
     """Hamza's rules, compiled. Takes lines, returns what the firmware did with each."""
     folder = tmp_path_factory.mktemp('firmware')
-    if 'FIRMWARE_ROVER' in os.environ:      # the folder firmware/rover, where git cannot read the branch
-        header = (Path(os.environ['FIRMWARE_ROVER']) / 'control.h').read_text()
-    else:
-        header = subprocess.run(['git', 'show', 'origin/firmware:firmware/rover/control.h'], cwd=ROOT, capture_output=True, text=True).stdout
-    if not header:
-        pytest.skip('no firmware branch here: set FIRMWARE_ROVER')
-    (folder / 'control.h').write_text(header)
+    (folder / 'control.h').write_text((ROOT / 'firmware/rover/control.h').read_text())
     (folder / 'main.cpp').write_text(HARNESS)
     subprocess.run(['g++', '-std=c++17', 'main.cpp', '-o', 'rules'], cwd=folder, check=True)
     def run(lines):
         return subprocess.run([folder / 'rules'], input='\n'.join(lines) + '\n', capture_output=True, text=True, check=True).stdout.splitlines()
 
-    run.has_speed = 'SPEED' in header       # the proposed firmware
     return run
+
+
+def test_our_link_is_hamzas():
+    """ROS needs its own copy. Take a new version of his over whole."""
+    ours, his = ROOT / 'src/hardware/hardware/pi_link.py', ROOT / 'firmware/tools/pi_link.py'
+    assert ours.read_text() == his.read_text()
 
 
 def test_fake_commands_match_the_firmware(firmware):
@@ -85,14 +83,14 @@ def test_fake_commands_match_the_firmware(firmware):
         stamp = max(0, now - rng.choice([0, 10, 100, 340, 350, 351, 900] if rng.random() < .3 else [0, 50]))
         client = drive.client or 7
         text = rng.choice([f'ARM {epoch} {stamp} 7', f'RESET {epoch} {stamp}', 'GET', 'STOP', 'JUMP', '', f'ARM {epoch} {stamp} 0',
-                           f'SPEED {epoch} {stamp} {client} {drive.seq + 1} 5 5', f'DRIVE {epoch} {stamp} {client} {drive.seq + 1} 101 0',
+                           f'DRIVE {epoch} {stamp} {client} {drive.seq + 1} 101 0',
                            f'DRIVE {epoch} {stamp} {client} {drive.seq} 5 5', f'DRIVE {epoch} {stamp}x', f'DRIVE {epoch} {stamp} {client} 1 5',
                            f'DRIVE {epoch} 99999999999 {client} 1 5 5', f'RESET {epoch} {stamp} 1', f'DRIVE {epoch} {stamp} 9 99 1 1',
                            f'DRIVE {epoch}  {stamp} 9 99 1 1'] if rng.random() < .25 else
                           [f'DRIVE {epoch} {stamp} {client} {drive.seq + 1} {rng.randint(-100, 100)} {rng.randint(-100, 100)}'] if drive.owner
                           else [f'RESET {epoch} {stamp}'] if drive.fault else [f'ARM {epoch} {stamp} {rng.choice([7, 8])}'])
         src = 2 if rng.random() < .95 else 1
-        ok = drive.command(src, text, now, firmware.has_speed)
+        ok = drive.command(src, text, now)
         lines.append(f'{now} {src} {text}')
         ours.append(f'{int(ok)} {drive.owner} {drive.epoch} {drive.client} {drive.seq} {drive.target[0]} {drive.target[1]} {drive.fault}')
     assert firmware(lines) == ours

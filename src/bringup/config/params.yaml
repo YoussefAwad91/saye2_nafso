@@ -11,8 +11,8 @@ esp_link_node:
     counts_per_turn: 454.0              # Measured by Hamza: 4540 over ten hand turns.
     clear_range_statuses: [2, 4]        # "Nothing in range": too little light back, or phase out of bounds (ST UM2356, table 4).
     imu_yaw_sign: 1.0                   # -1.0 if the reading falls when the car turns left. Not checked on the car yet.
-    # Used only while the ESP32 has no speed control. Guesses: measure on the floor first.
-    power_per_speed: 0.9                # Percent for each rad/s, from the seller's 1067 RPM.
+    # The ESP32 only takes percent, so the Pi turns speed into power and corrects it from the encoders.
+    power_per_speed: 0.895              # Percent for each rad/s: 1067 RPM (111.7 rad/s) at 100 %.
     power_trim_gain: 1.2                # How fast the power is corrected, percent for each rad of lag.
     start_power: 10.0                   # Percent that gets a standing wheel moving.
     max_power: 40.0                     # Never more than this many percent.
@@ -61,7 +61,7 @@ lane_controller_node:
     max_angular_acceleration_rps2: 3.0          # Maximum change in angular speed per second.
     min_lane_speed_ratio: 0.8                   # Minimum speed fraction near a lane boundary.
     min_adjacent_confidence: 0.1                # Minimum detector confidence accepted for an adjacent lane.
-    camera_lookahead_m: 0.54                    # Ground distance from the axle to where the camera reads the lane offset.
+    camera_lookahead_m: 0.65                    # Ground distance from the axle to where the camera reads the lane offset.
     control_rate_hz: 20.0                       # Lane-controller update frequency.
 
 mission_manager_node:
@@ -101,6 +101,6 @@ localization_node:
     wheel_track_m: 0.183
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5
-    position_from: filter               # filter: wheels and gyro. wheels: wheels alone; start_car.sh wheels_only:=true sets it.
+    position_from: filter               # filter: wheels and gyro. wheels: wheels alone; wheels_only:=true (the default) sets it.
     encoder_cpr: 454.0
     predict_to_now: true                # The ESP32 sends ten readings a second, so the last one is up to 0.2 s old.

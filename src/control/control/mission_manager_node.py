@@ -49,6 +49,8 @@ class MissionManagerNode(Node):
         self.declare_parameter('required_switches', 0)
         self.required_switches = self.get_parameter('required_switches').value
         self.finished = False
+        self.finish_by_distance = self.declare_parameter('finish_by_distance', False).value
+        self.travelled = None      # start position plus the distance driven
         self.completed_switches = 0
         self.lane_stamp = None
         self.range_stamp = None
@@ -104,13 +106,18 @@ class MissionManagerNode(Node):
     def _on_odometry(self, message):
         self.odom_stamp = self._stamp(message)
         position = message.pose.pose.position
+        if self.travelled is None:
+            self.travelled = position.x
+        else:
+            self.travelled += math.dist(self.latest_position, (position.x, position.y))
         self.latest_position = (position.x, position.y)
         self._maybe_rearm()
-        if (not self.finished and position.x >= self.finish_x
+        progress = self.travelled if self.finish_by_distance else position.x
+        if (not self.finished and progress >= self.finish_x
                 and self.completed_switches >= self.required_switches
                 and not self.lane_change_active and self.target_lane == 0):
             self.finished = True
-            self.get_logger().info(f'FINISHED: estimated axle reached fixed stop x={self.finish_x:.2f} m')
+            self.get_logger().info(f'FINISHED: estimated axle reached {self.finish_x:.2f} m')
 
     def _on_lane_change_active(self, message):
         if self.lane_change_active and not message.data:

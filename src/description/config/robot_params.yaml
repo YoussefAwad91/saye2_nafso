@@ -33,16 +33,17 @@ sensors:
   camera:
     frame: camera_link
     parent: base_link
-    x: 0.180             # CAD camera board on the adjustable holder, tilted 27.5 deg down
+    # Set the holder to 20 deg below level. Its turning point stays where the CAD has it (CAD drawing: 27.5 deg).
+    x: 0.179             # CAD camera board, turned on the holder from 27.5 to 20 deg
     y: 0.0
-    z: 0.045
+    z: 0.046
     roll: 0.0
-    pitch: 0.480
+    pitch: 0.349         # 20 deg down. With 27.5 deg the 62.2 deg view does not reach the lane beside this one
     yaw: 0.0
     update_rate: 30
     width: 640
     height: 480
-    hfov: 1.4
+    hfov: 1.0856         # Pi Camera Module 2, full view: 62.2 deg across. 48.8 deg up and down follows from 640x480
     near: 0.05
     far: 10.0
   imu:

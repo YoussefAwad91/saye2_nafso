@@ -29,7 +29,7 @@ from localization.planar_filter import PlanarFilter  # noqa: E402
 STILL = 50                      # gyro readings used for the offset, as in localization_node.py
 CPR = 453.2                     # wheel counts per turn, sim_params.yaml
 LANE = .4                       # m
-LOOKAHEAD = .54                 # m ahead of the axle where the camera measures the lane offset
+LOOKAHEAD = .65                 # m ahead of the axle where the camera measures the lane offset
 CAMERA_HEADING, CAMERA_SIDE = math.radians(1.), .02     # told error of one camera reading: a camera fitted 1 degree off
 JUMP_HEADING, JUMP_SIDE = math.radians(5.), .08         # a reading further off than this is ignored
 OFFSETS = (0., .003, .01, .03)  # rad/s added to the gyro, to see what a bad offset does

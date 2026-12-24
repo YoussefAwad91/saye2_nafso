@@ -1,0 +1,107 @@
+MATLAB AMR Phase 1 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  World dimensions, tape, spawns and obstacle layout
+PASS  Rear-axle geometry and 0.180 m overall width
+PASS  Straight line trajectory, maximum error 7.55e-15 m
+PASS  Circular trajectory, maximum errors 5.52e-15 m and 4.09e-14 rad; in-place turn
+PASS  Forward and inverse kinematics, maximum wheel-rate error 1.78e-15 rad/s
+PASS  Footprint collisions and analytical obstacle clearances, including rotated wheels
+PASS  Tread-edge and caster tape contact, finite tape and event count
+PASS  Both outer boundaries, tangency, and open road ends
+PASS  Two completed divider crossings, partial contact and retreat excluded
+PASS  Axle finish at 0.006 s; elapsed trace time 0.020 s
+
+All 10 Phase 1 test groups passed.
+MATLAB AMR Phase 2 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Rear-axle mounts, pinhole intrinsics and downward optical axis
+
+Nominal Task 1 camera cases
+Pose                           Offset err m  Yaw err rad Confidence
+centered                           0.000000     0.000000      1.000
+left offset                        0.000173     0.000776      1.000
+right offset                       0.000173     0.000776      1.000
+positive yaw                       0.000586     0.000868      1.000
+negative yaw                       0.000586     0.000868      1.000
+left offset + negative yaw         0.000632     0.000004      1.000
+right offset + positive yaw        0.000632     0.000004      1.000
+PASS  Centered, signed offsets, signed yaw, and combined offsets/yaw
+PASS  Both Task 2 adjacency directions, including yaw
+PASS  Missing tape, single stripe, missing divider and adjacent-only view
+PASS  Perspective box surfaces occluded 890 tape pixels
+PASS  Five rays, axial range 0.710 m (error 0.0020 m), off-axis error 0.0028 m
+PASS  Detection threshold, bounded returns, below-minimum, above-maximum and absent
+PASS  Ideal IMU yaw/rate and signed encoder angles/rates
+PASS  100 Hz IMU/encoders and 20 Hz camera/range over 21 fixed ticks
+
+Maximum offset error: 0.004491 m (limit 0.01 m)
+Maximum heading error: 0.000868 rad (limit 0.03 rad)
+Maximum range error: 0.002787 m (limit 0.01 m)
+All 9 Phase 2 test groups passed.
+MATLAB AMR Phase 3 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Curved local odometry with IMU wraparound and two global starts
+      Maximum position error 0.000010719 m, yaw error 9.99e-16 rad
+
+Centered
+  Actual finish 39.8875 s | Stop 39.900 s | Stop axle x 10.0025 m | Estimated progress 9.8520 m
+  Lateral RMSE/max 0.000000 / 0.000000 m | Heading RMSE/max 0.000000 / 0.000000 rad
+  Localization position RMSE/max 0.000124 / 0.000500 m | Yaw RMSE/max 0 / 0 rad
+  Max yaw rate 0.000000 / 0.15 rad/s | Max yaw acceleration 0.000000 / 0.8 rad/s^2
+  Collisions 0 | Tape contacts 0 | Boundary violations 0 | IMU finish segment 2.45 s
+PASS  Nominal centered Task 1
+
+Unknown +0.05 m offset
+  Actual finish 40.0265 s | Stop 40.050 s | Stop axle x 10.0047 m | Estimated progress 9.8523 m
+  Lateral RMSE/max 0.010555 / 0.050000 m | Heading RMSE/max 0.029532 / 0.115953 rad
+  Localization position RMSE/max 0.000129 / 0.000420 m | Yaw RMSE/max 2.28e-18 / 1.39e-17 rad
+  Max yaw rate 0.114068 / 0.15 rad/s | Max yaw acceleration 0.800000 / 0.8 rad/s^2
+  Collisions 0 | Tape contacts 0 | Boundary violations 0 | IMU finish segment 2.50 s
+PASS  Task 1 with undisclosed initial lateral offset
+
+PASS  Natural end-of-track lane loss, bounded IMU finish, and safe-stop watchdogs
+PASS  Isolated perception/odometry/control dependencies and IMU-only heading update
+
+All 5 Phase 3 test groups passed.
+MATLAB AMR Phase 4 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Mirrored quintic shifts, hold, smooth joins and analytical heading derivative
+PASS  Adjacent confidence, distinct clear samples, pending/active interlock and 2.2 m rearm
+PASS  Isolated autonomy dependencies, stale range and near-field stop
+PASS  Nominal course: actual finish 43.429 s, final axle x 10.004 m
+      Maneuver starts at axle x 2.212 and 6.220 m, ranges 1.50 and 1.50 m
+      2 changes, 2 divider crossings, 6 divider contacts, 0 outer contacts, 0 boundary violations, 0 collisions
+      Peak yaw rate 0.2223 rad/s, peak yaw acceleration 0.8000 rad/s^2
+      Clearance 0.129081 m, lane-keeping RMSE 0.001675 m, localization XY RMSE/max 0.000229 / 0.000300 m
+      Localization yaw RMSE/max 8.73e-18 / 5.55e-17 rad, divider samples outside maneuvers 0
+      Finish footprint y=[-0.2870, -0.1067] m, stopped y=[-0.2869, -0.1067] m, local progress 9.852294 m
+      Evaluator rejects an unauthorized divider contact and a straddling final footprint
+PASS  Relocated obstacles: actual finish 43.427 s, final axle x 10.005 m
+      Maneuver starts at axle x 2.562 and 5.870 m, ranges 1.50 and 1.50 m
+      2 changes, 2 divider crossings, 6 divider contacts, 0 outer contacts, 0 boundary violations, 0 collisions
+      Peak yaw rate 0.2202 rad/s, peak yaw acceleration 0.8000 rad/s^2
+      Clearance 0.129081 m, lane-keeping RMSE 0.001659 m, localization XY RMSE/max 0.000229 / 0.000300 m
+      Localization yaw RMSE/max 9.03e-18 / 5.55e-17 rad, divider samples outside maneuvers 0
+      Finish footprint y=[-0.2876, -0.1075] m, stopped y=[-0.2876, -0.1075] m, local progress 9.852694 m
+PASS  No-obstacle course finished in 39.887 s with zero switches
+PASS  Blocked adjacent lane stopped at t=8.25 s, axle x=2.212 m, range 1.50 m
+
+All 7 Phase 4 test groups passed.
+MATLAB AMR interactive 3D verification
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Task 1 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 39.8875 s | Collisions 0 | Tape contacts 0 | Outer violations 0
+PASS  Task 1 geometry, camera/range samples, transforms and playback controls
+
+PASS  Task 2 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 43.4285 s | Collisions 0 | Tape contacts 6 | Outer violations 0
+PASS  Task 2 geometry, camera/range samples, transforms and playback controls
+
+Both interactive viewers verified in base MATLAB.
+
+Phase 4.5 full regression passed.

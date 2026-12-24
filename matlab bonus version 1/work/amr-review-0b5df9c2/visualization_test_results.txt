@@ -1,0 +1,12 @@
+MATLAB AMR interactive 3D verification
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Task 1 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 39.8875 s | Collisions 0 | Tape contacts 0 | Outer violations 0
+PASS  Task 1 geometry, camera/range samples, transforms and playback controls
+
+PASS  Task 2 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 43.4285 s | Collisions 0 | Tape contacts 6 | Outer violations 0
+PASS  Task 2 geometry, camera/range samples, transforms and playback controls
+
+Both interactive viewers verified in base MATLAB and both preview images saved.

@@ -1,0 +1,356 @@
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Team responsibility map
+Seven unnamed roles | The owner delivers the task; the supporter completes only the assigned support work.
+Design of Autonomous Systems  |  Team responsibility map
+1 / 4
+Member / role
+Owns
+Supports
+Member 1
+Mechanical design,
+modeling & localization
+Remote-compatible
+01–02 CAD, modeling, drawings; 08
+localization; 23 calibration.
+M2: 03 fit checks, 26 MATLAB model.
+M3: 05 CAD fixes. M7: 10 model
+verification.
+Member 2
+Electrical, embedded &
+MATLAB
+Hybrid
+03 electrical design; 06–07
+wiring/firmware; 15 safety; 26
+MATLAB.
+M5: 19 sensor setup. M6: 13 actuator
+limits. M3: 28 technical review.
+Member 3
+Procurement,
+manufacturing &
+validation
+On-site
+04–05 purchasing/build; 21
+validation; 27 timed trials; 28–29
+report/video.
+M1: 02 fabrication review. M4: 22
+collect/test real perception data after
+build.
+Member 4
+Perception development
+Remote-compatible
+11–12 perception; 22 real-data fixes;
+30 discussion review.
+M6: 14 avoidance, 18 TD3. M5: 20 real
+perception fixes.
+Member 5
+Hardware integration &
+deployment
+On-site
+17 acceptance/bring-up; 19–20
+sensor/perception deployment; 25
+TD3 deployment.
+M2: 06 wiring. M3: 21 field trials. M1: 23
+calibration. M6: 24 hardware tuning.
+Member 6
+Motion control, planning
+& TD3
+Remote-compatible
+13–14 control/avoidance; 18 TD3;
+24 field tuning.
+M4: 12 perception interfaces, 30
+discussion. M2: 15 safety. M7: 16
+integration. M5: 25 TD3. M3: 27 speed.
+Member 7
+ROS2 & simulation
+Remote-compatible
+09 ROS2/release; 10
+simulation/training environment; 16
+software integration.
+M2: 07 firmware interface. M1: 08
+model/localization. M5: 17 bring-up
+diagnostics.
+How to use the map. Task numbers refer to the detailed work packages on pages 2–4. No supporter is assigned when the
+owner can complete the task independently.
+Handover. Member 3 moves from procurement and fabrication to supporting Member 4 with real-data perception tests,
+then leads field validation and timed trials. Other supporters join at the relevant interface or deployment milestone.
+
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Design & simulation foundation
+Tasks 01–10 | Specify, purchase, build and prepare the simulation.
+Design of Autonomous Systems  |  Team responsibility map
+2 / 4
+Task
+Owner / work packages
+Supporter / assigned work
+01
+Mechanical design &
+kinematics
+Member 1 — Design CAD, mounts and
+chassis; check width/clearance; derive
+motion equations and model parameters.
+Not required
+02
+Manufacturing files
+Member 1 — Release drawings,
+fabrication files and mechanical BOM.
+Member 3 — Review fabrication
+feasibility and available materials.
+03
+Electrical design
+Member 2 — Select motors, sensors,
+compute and power components;
+prepare schematic, protection, power
+budget and BOM.
+Member 1 — Check physical fit,
+mounting and cable routing.
+04
+Procurement &
+budget
+Member 3 — Source and purchase all
+approved mechanical/electrical
+components; track orders, inventory and
+costs.
+Not required
+05
+Manufacturing &
+assembly
+Member 3 — Arrange fabrication, build
+chassis, install mounts and motors;
+inspect dimensions and repair defects.
+Member 1 — Resolve fit problems and
+revise CAD when needed.
+06
+Electrical assembly
+Member 2 — Lead wiring, power
+bring-up and protection checks; approve
+electrical readiness.
+Member 5 — Install wiring and
+components; perform physical bring-up
+checks.
+07
+Embedded firmware
+Member 2 — Implement motor/servo
+interface, encoder acquisition,
+wheel-speed loops and watchdog.
+Member 7 — Verify firmware-to-ROS2
+communication and driver interfaces.
+08
+Robot model &
+localization
+Member 1 — Build URDF/Xacro;
+implement encoder odometry, IMU
+heading and state-estimation node.
+Member 7 — Integrate robot model;
+check TF frames and odometry topics.
+09
+ROS2 infrastructure
+& release
+Member 7 — Set up workspace, Git,
+messages, topics and TF; maintain
+README and verify reproducibility;
+publish repo at submission only.
+Not required
+10
+Simulation & TD3
+environment
+Member 7 — Build both Gazebo tracks,
+simulated sensors/actuators and the TD3
+training interface.
+Member 1 — Verify geometry,
+kinematics, physical parameters and
+constraints.
+
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Autonomy & integration
+Tasks 11–20 | Develop perception, control and TD3; integrate and deploy.
+Design of Autonomous Systems  |  Team responsibility map
+3 / 4
+Task
+Owner / work packages
+Supporter / assigned work
+11
+Base camera
+perception
+Member 4 — Implement calibration
+routines, preprocessing and black-tape
+segmentation.
+Not required
+12
+Lane & obstacle
+perception
+Member 4 — Track lanes, center and
+heading errors; detect range obstacles,
+estimate occupancy and confidence.
+Member 6 — Define controller inputs
+and validate tracking errors and
+avoidance triggers.
+13
+Baseline motion
+control
+Member 6 — Implement lane following,
+heading stabilization and vehicle-speed
+control.
+Member 2 — Verify actuator limits and
+low-level speed-loop response.
+14
+Obstacle avoidance
+& planning
+Member 6 — Implement sensor-triggered
+decisions, lane-switch trajectories and
+completion logic.
+Member 4 — Validate obstacle triggers,
+lane selection and perception feedback.
+15
+Motion safety
+Member 2 — Implement command limits,
+invalid-sensor handling, safe actuator
+mapping and stop logic.
+Member 6 — Define high-level stop
+conditions and feasible motion
+commands.
+16
+ROS2 simulation
+integration
+Member 7 — Connect all nodes, launch
+files and visualization; demonstrate topic
+communication.
+Member 6 — Integrate control
+commands and resolve controller
+interface conflicts.
+17
+Simulation
+acceptance & system
+bring-up
+Member 5 — Verify both simulated tasks
+before deployment; bring up ROS2,
+firmware, localization and control on
+hardware.
+Member 7 — Diagnose simulation and
+launch failures; resolve software
+interfaces.
+18
+TD3 agent
+development
+Member 6 — Define observations,
+actions and reward; train, tune and
+evaluate robustness; retain classical
+baseline.
+Member 4 — Define sensor
+observations and run parallel
+training/noise experiments.
+19
+Hardware sensor
+setup
+Member 5 — Set up compute, sensor
+drivers, connectivity and calibration for
+camera, IMU, encoders and range sensor.
+Member 2 — Verify electrical interfaces
+and assist sensor calibration.
+20
+Perception
+deployment
+Member 5 — Deploy perception on the
+robot; collect real readings and tune field
+parameters.
+Member 4 — Analyze real data and
+correct lane and obstacle algorithms.
+
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Validation, bonuses & submission
+Tasks 21–30 | Complete physical trials, pursue both bonuses and prepare deliverables.
+Design of Autonomous Systems  |  Team responsibility map
+4 / 4
+Task
+Owner / work packages
+Supporter / assigned work
+21
+Field trials &
+validation
+Member 3 — Set up tracks and obstacles;
+record camera data/ROS bags; test both
+tasks repeatedly and log errors, tape
+contacts and collisions.
+Member 5 — Configure logging,
+reproduce faults and operate the robot
+during trials.
+22
+Real-data perception
+debugging
+Member 4 — Fix real-world perception
+failures and run regression tests on
+recorded data.
+Member 3 — After
+procurement/assembly, collect failure
+samples and run perception test cases.
+23
+Localization
+calibration
+Member 1 — Correct odometry/IMU
+calibration and state-estimation errors
+from field data.
+Member 5 — Perform physical
+calibration runs and provide
+measurements.
+24
+Physical controller
+tuning
+Member 6 — Tune tracking, speed and
+maneuver safety on real-world results.
+Member 5 — Operate robot and
+validate each parameter change.
+25
+TD3 hardware
+deployment
+Member 5 — Deploy trained policy under
+controlled conditions; record comparison
+with baseline.
+Member 6 — Package the trained
+policy and analyze sim-to-real
+performance.
+26
+MATLAB/Simulink
+bonus
+Member 2 — Implement
+vehicle/controller simulation; document
+tracking responses and submit model
+files.
+Member 1 — Supply kinematic model
+and parameters; validate responses.
+27
+Competition bonus
+Member 3 — Lead timed trials; log best
+successful time for each task and prepare
+repeat runs.
+Member 6 — Tune speed profiles and
+balance time against navigation quality.
+28
+Technical report
+Member 3 — Collect each member's
+technical section, results and evidence;
+compile and format report; check
+requirements.
+Member 2 — Review electrical and
+technical consistency.
+29
+Video &
+responsibility sheet
+Member 3 — Edit 5–10 minute video
+from team recordings; compile individual
+contributions.
+Not required
+30
+Discussion
+preparation
+Member 4 — Coordinate technical review
+and evidence of sensor-triggered
+avoidance; all members explain their own
+work.
+Member 6 — Review
+avoidance/control explanation and
+demonstrate decision logic.
+All members document their own work. TD3 is a planned extension; MATLAB/Simulink and speed-ranking preparation are
+the two official bonus activities. Ranking marks depend on successful results.

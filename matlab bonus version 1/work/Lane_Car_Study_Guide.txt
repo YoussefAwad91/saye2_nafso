@@ -1,0 +1,207 @@
+1
+Lane-Following Car: Simple Study Guide
+1. The project in one minute
+We built the software for a small two-wheel car. It stays in a lane marked with black tape,
+moves to the other lane to pass two boxes, and stops after 10 m. It has been tested only in
+simulation (a computer world called Gazebo), not on the real car.
+Task 1: follow a straight lane. Task 2: box in the right lane at 4 m, box in the left lane at 8 m.
+Go right, left, right.
+2. The parts of the car
+ Part
+What it does
+Think of it as
+Camera
+Sees the tape lines
+Eyes
+Range sensor (VL53L0X)
+Measures distance to a box using infrared laser
+light
+A measuring tape
+Gyro (MPU-6050)
+Measures how fast the car is turning
+Sense of balance
+Wheel encoders
+Count how much each wheel rotates
+Step counter
+Two motors + ball in front
+Move the car. It turns by spinning one wheel
+faster
+Legs
+3. How it works (repeats all the time)
+  See: the camera finds the lane. The range sensor looks for a box.
+ Know where I am: wheels and gyro are combined to estimate position and direction.
+ Decide: stay, change lane, or stop.
+ Steer: choose a speed and a turning speed.
+ Move: turn that into a speed for each wheel.
+Each job is a separate small program called a node in ROS 2. Nodes send messages to each
+other on named channels called topics.
+ Node
+Job
+lane_detector
+Where is the lane?
+obstacle_detector
+Is there a box?
+localization
+Where is the car?
+mission_manager
+Which lane? Stop? Finished?
+lane_controller
+How fast, and how much to turn?
+diff_drive_controller
+Speed of the left and right wheel
+4. The main ideas in simple words
+Finding the lane. Any pixel with a grey value of 70 or less (0 is black, 255 is white) counts as
+tape. The program finds pairs of lines. The pair nearest the middle of the picture is our lane.
+We know the lane is 40 cm wide, so we can turn pixels into centimetres.
+Finding a box. A reading of 1.2 m or less means "box". Nothing in range means "clear". A
+missing reading means "I don't know", so the car waits.
+
+2
+Wheel maths. Forward speed = the average of the two wheels: v = r(ωR + ωL)/2. Turning
+speed = the difference: ω = r(ωR − ωL)/L. Here r = 4.25 cm (wheel radius) and L = 18.3 cm
+(gap between wheels). Careful: ωR and ωL are wheel speeds, while ω alone is the car's turning
+speed.
+Kalman filter. A smart average. It trusts the more reliable sensor more, and also says how
+unsure it is. In our filter one gyro reading counts for about 99.9% and one wheel turning
+reading for about 4%. So: distance comes from the wheels, turning comes from the
+gyro.
+Steering. ω = v[kθθ + arctan(kee / v)]. θ = how crooked the car is, e = how far it is from the
+lane centre, the k values set how strongly it reacts. arctan stops a big error from causing a
+wild turn.
+Changing lane. The car follows a smooth S-shaped path: 32 cm sideways over 75 cm,
+straight past the box, then settle in the new lane. The curve is a 5th-order polynomial, chosen
+so it starts and ends with no sudden jerk in steering. During the change it steers by estimated
+position, not the camera.
+Stopping. It stops at an estimated 10.55 m. The extra distance covers wheel slip. It also
+stops if data is missing or old, if there is no free lane, or if a lane change does not settle.
+Wheel slip. The wheel spins but the car moves less. No sensor on our car measures this, so
+the estimate can say "I'm further than I really am".
+5. Results
+Noise levels (fake faults added to make the simulation realistic): Clean = none. Normal =
+small sensor errors. New noise = also a worse camera picture, drifting gyro, different wheel
+sizes. Harsh = Normal plus slip, unequal motors and delays. A seed makes the random faults
+repeatable.
+ Test
+Passed
+Main reason for failing
+Task 1, Normal and New noise
+5/5 each
+-
+Task 2, Normal
+5/5
+-
+Task 2, Normal, without gyro
+0/5
+Left the road
+Task 2, New noise
+0/5
+Blur hides the next lane, so it stops
+Task 2, New noise, half blur
+4/5
+One run 0.1 cm from tape
+Task 1, Harsh
+3/11
+Crossed the tape
+Task 2, Harsh
+0/11
+Slip, unequal motors, delay
+A run passes only if the car stops fully past 10 m, never crosses the outer tape, never
+touches a box, makes the right number of lane changes and ends by itself without errors.
+
+3
+6. Numbers to remember
+ What
+Value
+Car size / lane width
+26.3 × 21.3 cm / 40 cm
+Space on each side
+9.3 cm
+Weight (estimated, not weighed)
+0.97 kg
+Speed
+0.25 m/s
+Turn limit: lane / lane change
+0.15 / 0.30 rad/s
+Controller rate
+20 times per second
+Box detection / tape limit
+1.2 m / 70 (35 in corridor)
+Smallest box gap, Normal
+8.4 cm
+7. Likely questions and short answers
+Basics
+Why two driven wheels and no steering?
+Simpler mechanics. Different wheel speeds make it turn.
+Why ROS 2?
+Each job is separate, easy to test, and the simulator can be swapped for real sensors.
+Why simulate first?
+It is safe, repeatable, and we know the true position to check our estimate.
+Does the car cheat by reading the true position?
+No. Only the scoring program reads it.
+Sensors and estimation
+Why combine sensors?
+Each is good at something: wheels for distance, gyro for turning, camera for the lane.
+Why is it an "extended" Kalman filter?
+The motion uses sine and cosine, so it is not linear. The filter uses a linear approximation at
+each step.
+What are the filter states?
+x, y, heading, turning speed and forward speed.
+Why not use the IMU for distance?
+It needs adding up acceleration twice, so small errors grow fast. It was off by about 4 m.
+Is your filter more accurate than just adding up the gyro?
+Not really (1.5 vs 1.8 cm at Normal, about equal with New noise). Its benefit is handling late
+readings and stating its uncertainty.
+What is gyro offset (bias) and how do you remove it?
+The gyro reads a small turn even when still. We average 50 readings before moving and
+subtract that.
+What was the "overconfident filter"?
+It claimed about 1 cm uncertainty but was 37 cm wrong, because it did not know about slip.
+
+4
+Did you fix it?
+A test version adds slip uncertainty. It makes the stated uncertainty honest, not the position
+more accurate. It is only tested on recorded data and is not used by the car.
+What is a two-sigma ellipse?
+The area where the filter expects the true position to be. For a good 2D filter that is about
+86.5% of the time.
+Why is wheel-only heading error smaller with New noise (10°) than Normal (19°)?
+It depends on the difference between wheel sizes: 1% at Normal, 0.5% in New noise.
+Control and behaviour
+Is it a PID controller?
+No. It is a Stanley-style law that corrects heading and sideways error together. Speed uses a
+small proportional correction.
+Why not use the camera during a lane change?
+The lane it sees switches halfway, which would confuse the steering.
+Why not drive faster?
+The turn limit and sensor range. A faster car needs more distance to get around the box.
+Tests at 0.30 m/s did not settle.
+Why stop at 10.55 m and not 10 m?
+If wheels slip, the car is behind where it thinks it is. In Normal runs the rear ended 54 to 57 cm
+past the line.
+Hard questions about weaknesses
+Did you test on the real car?
+No, not yet. All results are from simulation.
+Are your noise values real?
+Mostly assumptions or datasheet and published values. None was measured on our car.
+What if lighting changes?
+The fixed tape limit can fail. It did on the corridor floor until lowered from 70 to 35. A fix to try:
+a limit that adapts to the lighting.
+What if the range sensor gives one false reading?
+It can start a wrong lane change. A fix: require several readings in a row.
+Is it ultrasonic? Your topics say "ultrasonic".
+No. The VL53L0X is a laser time-of-flight sensor. "Ultrasonic" is only the name used in the
+software.
+Can it run on the real car now?
+Not yet. The motor, IMU and range sensor programs are still empty templates.
+What would you do next?
+Write the hardware programs, measure the real sensors, then use the boxes as landmarks to
+correct position.
+
+5
+8. Before you present
+  Check the real-car settings file (bringup/config/params.yaml). It differs from the
+simulation and report: box detection 0.5 m instead of 1.2 m, lane change length 2.8 m
+instead of 2.1 m, side shift 0.30 instead of 0.32 m. Update it before driving, and do not say
+the settings are identical.
+ Say "in simulation" whenever you give a result.
+ Know the part you worked on best. You may be asked to show its code.

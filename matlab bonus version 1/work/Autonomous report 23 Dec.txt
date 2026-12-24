@@ -1,0 +1,998 @@
+Project report draft
+ Autonomous Lane-Following
+ Car
+ Lane following and obstacle avoidance in simulation
+ MCT441 Design of Autonomous Systems
+Name
+Student ID
+Ahmed Medhat
+23P0211
+Abdullah Youssef Abdullah
+23P0204
+Amr Yasser Yehia
+23P0235
+Hamza Elabiad
+23P0205
+Konouz Alaa Fekry
+23P0189
+Nada Said Morgan
+23P0284
+Youssef Mohamed Ahmed Awad
+23P0245
+
+1
+Contents
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 3
+1.0 Robot design
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+2.0 System architecture
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+3.0 Mathematical modeling
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+4.0 Simulation methodology
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+5.0 Perception algorithms
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+5.1 Lane detection
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+5.2 Box detection
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+6.0 State estimation
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+6.1 The six steps
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+6.2 The overconfident filter
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 11
+7.0 Control design
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 11
+7.1 Lane following
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 11
+7.2 Changing lane around a box
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+7.3 When the car stops
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+8.0 ROS2 implementation
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+9.0 Experimental results
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+9.1 Simulation runs
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+9.2 Comparing the sensors
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+9.3 Corridor floor
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+9.4 Real car
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+10.0 Performance analysis
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+10.1 What limits the speed
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+10.2 Where to stop
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 20
+11.0 Discussion and conclusions
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 21
+References
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 22
+Appendix A Repeating a run
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+Appendix B Measurements needed on the car
+ 
+2
+List of figures
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+Figure 1. Nodes and topics recorded during a Normal run.
+  . 10
+Figure 2. Forward error against the uncertainty stated by the filter, before and after adding slip.
+  .  .  .  .  . 11
+Figure 3. Planned lane change. The outline shows the car at the start and beside the box.
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+Figure 4. True paths of the Task 2 runs with the filter, five in each panel.
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+Figure 5. Typical error at Normal. Shorter bars are better.
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 17
+Figure 6. Robot camera view of the simulated corridor. Red marks what the detector counts as tape,
+at a limit of 70 and of 35.
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 18
+Figure 7. Calculated distance needed before a box at each speed.
+List of tables
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 3
+Table 1. Main dimensions
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 3
+Table 2. Sensors and drive parts
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+Table 3. Nodes that drive the robot
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+Table 4. Errors added in simulation
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+Table 5. Main packages
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+Table 6. Simulation results by case
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+Table 7. Typical error of each method
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 19
+Table 8. Calculated effect of the finish rule under harsh slip
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+Table 9. Measurements in order of priority
+
+3
+1.0 Robot design
+The robot is a small two-wheel-drive car that keeps to a taped lane and changes lane to
+pass two boxes. Two driven wheels sit at the rear and a ball caster supports the front.
+Turning comes from driving the two wheels at different speeds, so there is no steering
+linkage.
+The dimensions in Table 1 come from the CAD assembly, except the wheel radius and
+spacing, which were measured on the car. The car is 21.3 cm wide in a 40 cm lane, which
+leaves 9.3 cm on each side when it is centred and straight. The base plate is MDF and the
+other plates are PLA. The model weighs 0.97 kg. That total comes from datasheets, shop
+listings and CAD volumes, so the real car should still be weighed.
+Table 1. Main dimensions
+Quantity
+Value
+Overall size, length × width × height
+26.3 × 21.3 × 11.2 cm
+Wheel radius, measured
+4.25 cm
+Distance between the wheels, measured
+18.3 cm
+Total mass, estimated
+0.97 kg
+Front of the car, ahead of the wheel axle
+22.0 cm
+Range sensor, ahead of the axle
+17.6 cm
+Camera, ahead of the axle and tilted down
+18.0 cm, 27.5°
+Table 2. Sensors and drive parts
+Part
+Job
+Still to settle
+Camera
+Finds the lane lines
+Model not fixed
+VL53L0X range sensor
+Measures the distance to a
+box
+Range to the real boxes not
+measured
+MPU-6050 inertial
+sensor
+Measures turn rate
+Offset must be measured on the
+car
+Wheel encoders
+Measure wheel rotation
+Counts per turn: 453.2 is assumed
+Two 12 V geared
+motors
+Drive the wheels
+Loaded speed not measured
+
+4
+2.0 System architecture
+The software is a set of small ROS 2 programs, called nodes, that exchange messages [1].
+Each node has one job, listed in Table 3. The simulator supplies the same message types as
+the real sensors, so the perception, localization and control nodes are intended to run
+unchanged on the car.
+Table 3. Nodes that drive the robot
+Node
+Input
+Output
+lane_detector_node
+Camera image
+Lane offset, heading and
+confidence
+obstacle_detector_node
+Range reading
+Box, clear or missing
+localization_node
+Wheel speeds and gyro
+Position, heading and their
+uncertainty
+mission_manager_node
+Lane, box and position
+Target lane, stop and finish
+lane_controller_node
+Lane, target lane and
+position
+Speed and turn rate
+diff_drive_controller_node
+Speed and turn rate
+Left and right wheel speeds
+A camera frame reaches the wheels through the lane detector, the lane controller and the
+wheel-speed node. A range reading goes through the obstacle detector and the mission
+manager first, because it changes which lane the controller follows. Figure 1 shows the
+connections recorded from the running system.
+ Figure 1. Nodes and topics recorded during a Normal run.
+The true position from the simulator goes only to the scoring program, which publishes
+nothing. No node that drives the robot reads it.
+Perception
+Localization
+Control
+Simulator
+Scoring only
+lane_detector_node lane_controller_nodelane_info  23 Hz
+mission_manager_nodelane_info  23 Hzobstacle_detector_node
+obstacle_info  20 Hz
+localization_node
+localization/odom  50 Hz
+localization/odom  50 Hz
+diﬀ_drive_controller_node
+localization/odom  50 Hz
+lane_change_active
+cmd_vel  20 Hz
+mission_stop  5 Hz
+target_lane  5 Hz
+wheel_command_bridge_node
+wheel_commands  20 Hz
+robot_state_publisher
+ros_gz_bridge
+camera/image_raw  23 Hz
+sensor_noise_adaptersimulation/raw_imu  99 Hz
+simulation/raw_joint_states  991 Hz
+ultrasonic_sim_adapter
+ultrasonic/scan  20 Hz
+simulation_evaluator
+evaluation/ground_truth  50 Hz
+imu/data  100 Hz
+joint_states  50 Hz
+joint_states  50 Hz
+ultrasonic/range  20 Hz
+wheel_commands/left  20 Hz
+wheel_commands/right  20 Hz
+5
+3.0 Mathematical modeling
+The car is modelled as a differential-drive vehicle on a flat floor. The reference point is the
+middle of the wheel axle. With wheel radius r, wheel spacing L and wheel speeds ω at the
+left and right, the forward speed and turn rate are:
+ v
+ = 
+r
+(ω
+R
+ + ω
+L
+)/2
+ω = 
+r
+(ω
+R
+ − ω
+L
+)/
+L
+The controller uses the inverse of these relations to turn a speed and turn-rate command
+into two wheel speeds. Position follows from the heading ψ:
+ d
+x
+/d
+t
+ = 
+v
+ cos ψ
+d
+y
+/d
+t
+ = 
+v
+ sin ψ
+dψ/d
+t
+ = ω
+These relations assume that the wheels roll without slipping. When a wheel slips, the
+encoder counts rotation that did not move the car. Borenstein and Feng separate this kind
+of random error from fixed errors such as unequal wheel sizes [2]. If a fraction s of the
+wheel motion is lost, the ground speed is:
+ v
+ground
+ = (1 − 
+s
+) 
+v
+encoder
+This term is important because no sensor on the car measures it. Its effect on the position
+estimate is treated in 6.0 State estimation.
+
+6
+4.0 Simulation methodology
+The car, road and boxes are simulated in Gazebo. Task 1 is a straight 10 m lane. Task 2 has
+two lanes, with a box in the right lane at 4 m and another in the left lane at 8 m. The car
+must pass both boxes and stop with its rear beyond the 10 m line. The tapes run 2 m past
+the line, to 12 m, so the camera still sees the lane while the car stops. The real track
+needs tape past the finish line for the same reason.
+Each run has a noise level and a seed. The seed fixes the random draws, so the same faults
+can be applied before and after a change. Timing can still differ slightly between repeats.
+There are four levels. Clean has no errors. Normal is the default and has small errors on
+the wheels, gyro and range sensor. New noise adds errors to the camera image, a drifting
+gyro offset and wheel sizes that change with the seed. Harsh adds slip, unequal motors,
+late commands and a slow camera to Normal. Table 4 lists the values, and Appendix A
+Repeating a run explains how to repeat a run.
+Table 4. Errors added in simulation
+Error
+Normal
+New noise
+Harsh
+Range noise
+4%, at least 1 cm
+Same
+Same
+Range readings
+missing
+3%
+Same
+15%
+Range limit
+2 m; the car reacts
+from 1.2 m
+Same
+0.7 to 0.8 m
+Encoder
+resolution
+453.2 counts per
+turn
+Same
+Same
+Wheel size
+Left +0.5%, right
+−0.5%
+0.6% shared, 0.5% apart
+As Normal
+Gyro noise
+0.001 rad/s
+0.0017 rad/s [7]
+As Normal
+Gyro offset
+0.003 rad/s
+Same, drifting 0.0027
+rad/s per minute
+As Normal
+Camera image
+Perfect
+Grain [8], 1 pixel blur,
+uneven light, lamp glare,
+turned about 1°
+10 to 15 frames per
+second
+Wheel slip
+None
+None
+3 to 15% in short
+bursts
+Motor mismatch
+None
+None
+Up to 6%
+Command delay
+None
+None
+0.1 to 0.3 s
+
+7
+None of these values was measured on this car. The gyro noise in New noise was
+measured on the same type of chip [7], and the offset drift uses datasheet values with an
+assumed warming speed. The camera grain is inside the range published for phone
+cameras [8]. The harsh range limit follows the datasheet values for a white and a grey
+target [6]. The rest are assumptions.
+A second floor option copies the real corridor from a photo: polished brown tiles, ceiling
+lamps and their reflections. Its width, lamp spacing and lamp strength are estimates. The
+runs in 9.1 Simulation runs use the plain floor, and 9.3 Corridor floor covers the corridor.
+The scoring program compares the true outline of the car with the tape and boxes. A run
+passes only when all of these hold:
+•.
+The whole car stops beyond the 10 m line and stays there.
+•.
+No part of the car crosses the outer tape.
+•.
+The car does not touch a box.
+•.
+Task 2 has exactly two completed lane changes, and Task 1 has none.
+•.
+The run ends by itself, with the wheels stopped. Every program confirms its settings,
+and none except Gazebo and its bridge may close with an error.
+
+8
+5.0 Perception algorithms
+5.1 Lane detection
+The lane detector works on the lower part of the camera image. A pixel counts as tape
+when it is black, or clearly darker than the floor around it: at least 30 grey levels darker,
+and below 70% of the floor brightness. The second test is needed because blur turns the
+thin, far tape grey. In each row the detector groups these pixels into lines and keeps lines
+of a believable width. Neighbouring lines are paired. The pair nearest the image centre is
+the current lane, and the pairs beside it are the adjacent lanes.
+The known lane width W converts pixels to metres. If the two lines are w pixels apart and
+their midpoint is a distance d from the image centre, the sideways offset is found for each
+row:
+ e
+ = 
+W
+ 
+d
+/
+w
+The median over the nearest third of the rows gives the lane offset. Comparing it with the
+farthest third gives the heading error. Using medians limits the effect of a few bad rows.
+In a poor picture the tape of the lane beside the car can still be too pale to find row by row.
+The current lane shows where that tape must be, exactly one lane width away. The detector
+therefore averages the picture along that line and accepts the lane when the line is at least
+13% darker than the floor. Both additions are switched on in the simulator only, until they
+are checked on pictures from the real camera.
+The black limit is still a weakness, because a dark floor can be as dark as the tape. 9.3
+Corridor floor shows a case where this made the car fail.
+5.2 Box detection
+The range sensor reports one distance ahead. A valid reading of 1.2 m or less means a box
+is present. A reading with nothing in range means the road is clear. A missing reading is
+kept separate from both. One missing reading changes nothing, and the car waits only after
+0.3 s without a valid one, which is 7.5 cm of road.
+The 1.2 m limit matches the minimum range given in the datasheet for a white target
+indoors. The same table gives 0.7 m for a grey target [6], which is why the harsh runs limit
+the sensor to 0.7 to 0.8 m.
+
+9
+6.0 State estimation
+An extended Kalman filter combines the wheel encoders and the gyro. It is implemented for
+this project. Moore and Stouch describe a widely used ROS filter of the same family [3]. The
+states are position, heading, turn rate and wheel speed:
+ x
+ = [
+x
+, 
+y
+, ψ, ω, 
+v
+]
+The design follows six steps: model the motion, quantify each error, check for shared
+causes, align the frames, fuse the sensors and bound the risk.
+6.1 The six steps
+Model. The filter predicts position from the encoder speed and turn rate, as in 3.0
+Mathematical modeling.
+Quantify. Encoder resolution and gyro noise each have a stated size. As a result, one gyro
+reading moves the estimated turn rate about 99.9% of the way to the reading, and one
+encoder reading about 4%. Slip was missing at first, as 6.2 The overconfident filter explains.
+Before moving, the car averages 50 gyro readings to remove most of its offset.
+Check shared causes. Both forward speed and wheel-based turn rate come from the
+same encoders. A slip therefore affects both. The filter treats the two as independent,
+which is a simplification.
+Align the frames. Position is expressed in the odometry frame and tied to the wheel axle.
+Readings are placed in time order before use.
+Fuse. A turn-rate reading z with variance R updates the state x and covariance P. The
+selector H picks out turn rate:
+K
+ = 
+PH
+T
+ /(
+HPH
+T
+  + 
+R
+)
+x
+ ← 
+x
+ + 
+K
+(
+z
+ − 
+Hx
+)
+Bound the risk. The estimated uncertainty is compared with the actual error in simulation.
+It also tells us how much margin the finish decision needs, as shown in 10.2 Where to stop.
+6.2 The overconfident filter
+In the first harsh run the car reported that it had finished, but its axle was at 9.74 m. The
+filter believed it was at 10.12 m. Its stated uncertainty was about 1 cm while the error was 37
+cm. Slip was missing from the filter, so it had no reason to doubt the encoders.
+A test version adds slip s as a sixth state that is not estimated, because nothing measures
+it. Only its uncertainty is carried into position. This is known as a consider, or
+Schmidt-Kalman, filter [4]. Its forward uncertainty grows with distance d:
+ σ
+x
+ ≈ σ
+s
+ 
+d
+
+10
+With a slip uncertainty of 3%, this gives about 30 cm after 10 m. Figure 2 replays the
+recorded sensor data from the same run through both versions. The true position was
+inside the two-sigma ellipse for 2.6% of the run without slip and 100% with it. The expected
+value for a well-matched filter is 86.5%, so the new setting is cautious. This version has
+only been checked on recorded data, and the car does not use it yet.
+ Figure 2. Forward error against the uncertainty stated by the filter, before and after adding slip.
+The change does not make the estimate more accurate. The error is the same in both plots.
+It makes the stated uncertainty honest, which matters whenever another part of the system
+uses it.
+New noise shows the same weakness. The true position was inside the two-sigma ellipse
+for 7% of the time in the middle run of ten, because the filter does not know about a
+wheel-size error. At Harsh it was 2%, and at Normal it was inside all the time. The car does
+not steer by this uncertainty.
+0 2 4 6 8 10
+True distance along the road (m)
+−60
+−40
+−20
+0
+20
+40
+60
+Forward error (cm)
+Before
+what the filter allows, ±2σ
+actual forward error
+0 2 4 6 8 10
+True distance along the road (m)
+After: 3% slip doubt
+11
+7.0 Control design
+7.1 Lane following
+The steering law corrects heading error and sideways error together. It follows the form
+used on the Stanley vehicle [5], adapted from a steering angle to a turn rate. With speed v,
+heading error θ, sideways error e and gains k:
+ ω = 
+v
+[
+k
+θ
+θ + arctan(
+k
+e
+e
+/
+v
+)]
+The arctangent keeps a large sideways error from demanding an unlimited turn. In the
+simulator, turn rate is limited to 0.30 rad/s in a lane and 0.60 rad/s during a lane change,
+and its rate of change is limited too. The settings for the real car keep half of these limits
+until it has been driven. Speed uses a small proportional correction from the encoders. The
+controller runs 20 times a second.
+Road direction. A camera picture describes the lane at the moment it was taken. The
+controller compares it with the position the car had then, and keeps a running estimate of
+the road direction and the lane centre. A picture is used only when it agrees with this
+estimate, and the estimate starts only from six pictures in a row that agree with each other.
+One wrong picture therefore cannot mislead the car.
+Unequal motors. The controller compares the turn rate it asked for 0.2 s earlier with the
+turn rate it measured. The difference is averaged over about 3 s and cancelled, so a car that
+pulls to one side still drives straight.
+7.2 Changing lane around a box
+When a box is detected, the mission manager asks for the other lane once the camera can
+see it. The controller then follows a path beside the road, starting where the change began.
+The path follows the road direction, so a car that starts slightly crooked still changes lane
+correctly. Figure 3 shows its three parts. The car moves 32 cm sideways within 75 cm,
+stays parallel while it passes the box and then settles in the new lane.
+ Figure 3. Planned lane change. The outline shows the car at the start and beside the box.
+Each curved part uses the same fifth-order blend of the progress p from 0 to 1. Its slope
+and curvature are zero at both ends, so the path joins the straight parts smoothly:
+0.0 0.5 1.0 1.5 2.0 2.5
+Distance along the road (m)
+−0.2
+0.0
+0.2
+0.4
+0.6
+Sideways (m)
+clear the box pass it settle in the lane
+12
+b
+(
+p
+) = 6
+p
+5
+  − 15
+p
+4
+  + 10
+p
+3
+The controller adds the curvature of the path to the steering law, so it starts turning before
+an error builds up. The camera keeps correcting the road direction and the lane centre
+during the change. It cannot tell which of the two lanes it is measuring, but the two differ by
+exactly one lane width, so the estimate settles which one it is. When the path needs a
+sharper turn than the limit, speed and turn rate shrink together, down to half speed, which
+keeps the shape of the path.
+7.3 When the car stops
+The car stops when it has had no valid range reading for 0.3 s, when lane or position data is
+more than 0.5 s old, or when a box is ahead and no other lane is visible. If a lane change
+does not settle within the planned distance, the car slows down and keeps straightening. It
+stops when it then loses the lane or is not safely inside it. It also stops when the estimated
+position reaches the finish.
+
+13
+8.0 ROS2 implementation
+The project runs on ROS 2 Jazzy and Gazebo Harmonic. It is split into packages so that the
+simulator can be replaced by real sensor and motor nodes. Table 5 gives the main ones.
+Table 5. Main packages
+Package
+Contents
+perception
+Lane and box detection
+localization
+Encoder and gyro filter
+control
+Mission decisions, lane-change path and steering
+kinematics
+Wheel-speed conversion
+interfaces
+Lane and box message types
+description
+Robot dimensions and model
+gazebo
+Worlds, sensor errors and simulation settings
+hardware
+Sensor and motor nodes for the car
+On Windows, double-clicking Start simulation.bat starts everything. On Ubuntu, bash
+start.sh does the same. Three windows open: a settings window, RViz with the camera
+image, and Gazebo. The user picks the task, the noise level and the floor, and the car stands
+still until Start car is pressed. One button swaps between the settings and a side-by-side
+view of RViz and Gazebo. After a run the window shows pass or fail with the reasons and
+the plots, and a Compare page shows the recorded sensor comparison of 9.2 Comparing
+the sensors. A run that was stopped by hand never counts as a pass. The window also
+checks that the programs really used the chosen settings. One simulation runs at a time,
+because two would share computer time and could change the measured delays.
+One camera picture is 0.9 MB, but the shared memory that ROS uses by default holds 0.5
+MB. About 4 in 10 pictures were lost because of this, and more with the viewing windows
+open. The project now gives each program 16 MB, and the camera delivers its full 30
+pictures a second.
+Settings are kept in configuration files instead of the code. Automated tests cover the lane
+and box detection, path, wheel-speed conversion and filter. The hardware package holds
+only empty templates so far: the nodes for the real sensors and motors still have to be
+written.
+
+14
+9.0 Experimental results
+9.1 Simulation runs
+Each case was driven with the same five seeds, 21 to 25, using the filter. Normal and New
+noise were then driven again on the wheels alone, without the gyro. Table 6 gives the
+outcome, and Figure 4 shows the true paths in Task 2.
+Table 6. Simulation results by case
+Case
+With the
+filter
+Wheels
+alone
+Smallest box
+gap
+Smallest tape
+gap
+Task 1, Normal
+5 of 5
+5 of 5
+Not applicable
+8.3 cm
+Task 1, New noise
+5 of 5
+5 of 5
+Not applicable
+4.7 cm
+Task 1, Harsh
+5 of 5
+Not driven
+Not applicable
+4.8 cm
+Task 2, Normal
+5 of 5
+5 of 5
+10.8 cm
+6.0 cm
+Task 2, New noise
+5 of 5
+5 of 5
+4.4 cm
+4.5 cm
+Task 2, Harsh
+5 of 5
+Not driven
+3.7 cm
+0.5 cm
+The gaps are for the runs with the filter. Gazebo or its bridge often crashes while it is
+closing, after the car has already stopped at the end. The scoring program does not count
+this against the run.
+The gyro improves the position, not the pass rate. The car also passes on the wheels
+alone, because the camera keeps correcting the steering, including during a lane change.
+Without the gyro its position is worse. At Normal it stopped 1.2 to 1.3 m past the line instead
+of 0.54 to 0.59 m. With New noise, two of the five Task 2 runs also passed much closer to a
+box: 0.6 cm instead of 9.2 cm, and 2.4 cm instead of 4.4 cm.
+Harsh passes with little room. The closest run left 0.5 cm to the outer tape. One wheel can
+lose up to 15% while the other turns faster, and the commands arrive late.
+An earlier version did much worse. It lost about 4 in 10 camera pictures, looked for tape
+with a fixed limit only, and changed lane without the camera. In Task 2 it passed all five
+Normal runs, but none of five with New noise and none of eleven at Harsh. On the wheels
+alone it crossed the outer tape in all five Normal runs.
+More seeds, settings and floors. Another 62 runs covered nine more seeds, both floors,
+boxes noticed from 2 m, speeds from 0.15 to 0.5 m/s and the ends of the steering settings.
+All 62 passed. The closest left 0.4 cm to the tape, with the lane change shortened from 2.8
+m to 1.7 m. Together with the 50 runs in Table 6, this gives 112 runs.
+
+15
+ Figure 4. True paths of the Task 2 runs with the filter, five in each panel.
+9.2 Comparing the sensors
+The 20 recorded runs were replayed through each method, so every method received
+exactly the same readings. Table 7 gives the typical (RMS) error of the middle run out of ten
+at each level. Figure 5 shows the Normal results.
+−0.5
+0.0
+0.5
+Across (m)
+Normal: 5 of 5 passed
+−0.5
+0.0
+0.5
+Across (m)
+New noise: 5 of 5 passed
+0 2 4 6 8 10 12
+Along the road (m)
+−0.5
+0.0
+0.5
+Across (m)
+Harsh: 5 of 5 passed
+16
+Table 7. Typical error of each method
+Quantity
+Method
+Normal
+New noise
+Distance
+Wheels alone
+0.6 cm
+6.1 cm
+Distance
+IMU alone
+1.5 m
+2.2 m
+Distance
+Both, trusting the IMU more
+3.8 cm
+7.8 cm
+Heading
+Wheels alone
+19°
+10°
+Heading
+Gyro alone
+0.2°
+0.5°
+Heading
+Gyro and camera, ignoring sudden jumps
+0.05°
+0.5°
+Position
+Wheels alone
+1.4 m
+0.7 m
+Position
+Wheels and gyro, added up
+1.6 cm
+7.8 cm
+Position
+The filter
+1.3 cm
+7.7 cm
+ Figure 5. Typical error at Normal. Shorter bars are better.
+Four points follow:
+•.
+Distance comes from the wheels. Trusting the IMU more was worse than the wheels
+alone in 17 of 20 runs. Part of the IMU error comes from contact jolts in Gazebo.
+•.
+Heading comes from the gyro. The wheels drift away.
+•.
+The camera helps only sometimes. Combined with the gyro it improved the heading
+in 9 of 10 Normal runs, but only 2 of 10 with New noise, because a slightly turned
+camera is wrong for the whole run. The sideways position improved in 9 of 10 and 8 of
+10. This filter exists only in the replay. In the car, the camera corrects the road direction
+in the controller instead.
+•.
+The filter is only slightly more accurate than adding up the gyro. It was better in 9
+of 10 Normal runs and 4 of 10 with New noise. It also puts late readings in order and
+states how uncertain it is.
+Wheels
+IMU
+Both, trust
+IMU more
+0.6 cm
+1.5 m
+3.8 cm
+Distance
+Wheels
+Gyro
+Gyro and
+camera
+19°
+0.2°
+0.05°
+Heading
+Wheels
+Wheels + gyro,
+added up
+Filter
+1.4 m
+1.6 cm
+1.3 cm
+Position
+17
+9.3 Corridor floor
+The lane detector counts grey values of 70 and below as tape. In the corridor simulation the
+tiles are about that dark, so 26 to 41% of the floor was counted as tape and none of 24 test
+views was read correctly. In a Task 2 run the car crossed the tape after 2.55 m. The lamp
+reflections did not hide the tape.
+With the limit lowered to 35, all 24 views were read correctly. The corridor option now uses
+that limit. It also leaves out the comparison with the surrounding floor, because the joints
+between the tiles are darker lines too. The car then passed every run there: 19 in Task 2,
+from Normal to Harsh, and one at each level in Task 1. Figure 6 compares the two limits.
+The right value depends on the exposure of the real camera, so it should be set from a
+picture taken by that camera in the corridor. The runs on the plain floor keep the limit at 70.
+ Figure 6. Robot camera view of the simulated corridor. Red marks what the detector counts as tape, at a limit
+ of 70 and of 35.
+9.4 Real car
+Not tested yet. The real car has not driven with this software, and no result in this report
+was measured on it. Appendix B Measurements needed on the car lists the measurements
+needed before the simulation settings can be relied on.
+
+18
+10.0 Performance analysis
+10.1 What limits the speed
+The car drives at 0.25 m/s. At that speed the planned curve asks for up to 0.75 rad/s, but the
+turn rate is limited to 0.60 rad/s in the simulator. The car therefore slows down in the
+sharpest part of the change. A higher speed makes the turn sharper and needs more
+distance before the box.
+Figure 7 shows the calculated distance needed for each speed. It uses the project path and
+steering rule with perfect position and no slip, and it leaves out the slowing down. At 0.25
+m/s it predicts a box gap of 11.3 cm. The five Normal runs measured 10.8 to 10.9 cm.
+ Figure 7. Calculated distance needed before a box at each speed.
+With a 0.2 s delay, the car needs 0.33 m at 0.25 m/s and 0.56 m at 0.5 m/s. Even a grey box,
+first seen at 0.7 to 0.8 m, leaves enough distance. In the simulator the car passed Task 2 at
+0.3 and 0.4 m/s at Normal, and at 0.5 m/s with New noise in the corridor, with one run each.
+The project keeps 0.25 m/s, because these were single runs and Harsh already leaves little
+room.
+The real car needs more distance. With its gentler turning settings the same calculation
+gives about 0.6 m at 0.25 m/s, with or without the delay. Its box distance was therefore
+raised from 0.5 m to 1.2 m. This has not been driven.
+10.2 Where to stop
+The finish decision uses the estimated position. A slipping car is behind its estimate, so the
+target must sit beyond 10 m. Table 8 compares fixed targets with targets that move by a
+multiple of the filter uncertainty. The values come from 5,000 random draws of the harsh
+slip model, without running the full simulator.
+0.20 0.25 0.30 0.35 0.40 0.45 0.50
+Speed (m/s)
+0.2
+0.4
+0.6
+0.8
+1.0
+1.2Distance needed (m)
+white box first noticed here
+grey box first seen here
+0.2 s command delay
+no delay
+19
+Table 8. Calculated effect of the finish rule under harsh slip
+Rule
+Estimate at stop
+Crosses the line
+Original fixed target
+10.05 m
+0%
+Later fixed target
+10.55 m
+99.7%
+One sigma beyond the line
+10.38 m
+77.0%
+Two sigma beyond the line
+10.70 m
+100%
+Three sigma beyond the line
+11.03 m
+100%
+The car uses the fixed target of 10.55 m. The tapes run to 12 m, because with tapes ending at
+11 m the car lost the lane before it reached its target. The two-sigma rule crosses slightly
+more often, but only by stopping later. In the Task 2 Normal runs with the filter, the rear of
+the car stopped 54 to 59 cm past the line. At Harsh it stopped only 16 to 25 cm past it.
+
+20
+11.0 Discussion and conclusions
+The main result is to trust each sensor for what it does well: the wheels for distance, the
+gyro for turning and the camera for the lane. The car passed all five runs of both tasks at
+Normal, New noise and Harsh. Without the gyro it still passed, because the camera
+corrects the steering, but it knew its position less well and came closer to the boxes.
+The second result is about trust in the estimate. The first harsh run failed even though
+every node was working, because the filter was certain of a position that was wrong.
+Comparing its stated uncertainty with the true error exposed the missing slip term. In a
+replay of the same data, the test version admits an uncertainty that covers the error. The
+car itself avoids stopping short by aiming beyond the line.
+The third result is that a fault can hide between the programs. Every node worked on its
+own, but about 4 in 10 camera pictures never arrived. Counting the messages that reach
+each program found what testing the nodes separately had missed.
+Several limits remain. The real car has not been driven. Harsh passes, but its closest run
+left only 0.5 cm to the tape. The filter is too sure of its position whenever the wheels are
+wrong. Nothing on the car corrects forward position, so its uncertainty grows for as long as
+it drives. Lane detection still needs a darkness limit that suits the floor, and it failed on the
+simulated corridor floor until that limit was lowered. A single false range reading can also
+start a lane change. The noise values are assumptions until they are measured on the car.
+A useful next step is to use the boxes themselves as landmarks. They stand at known
+distances, so a range reading to one could correct the forward position partway along the
+road.
+
+21
+References
+[1] S. Macenski, T. Foote, B. Gerkey, C. Lalancette and W. Woodall, “Robot Operating System
+2: Design, architecture, and uses in the wild,” Science Robotics, vol. 7, no. 66, 2022.
+doi:10.1126/scirobotics.abm6074.
+[2] J. Borenstein and L. Feng, “Measurement and correction of systematic odometry errors
+in mobile robots,” IEEE Transactions on Robotics and Automation, vol. 12, no. 6, 1996.
+doi:10.1109/70.544770.
+[3] T. Moore and D. Stouch, “A generalized extended Kalman filter implementation for the
+Robot Operating System,” in Intelligent Autonomous Systems 13, Springer, pp. 335–348.
+doi:10.1007/978-3-319-08338-4_25.
+[4] R. Zanetti and C. D’Souza, “Recursive implementations of the Schmidt-Kalman ‘consider’
+filter,” Journal of the Astronautical Sciences, vol. 60, pp. 672–685.
+doi:10.1007/s40295-015-0068-7.
+[5] S. Thrun et al., “Stanley: The robot that won the DARPA Grand Challenge,” Journal of
+Field Robotics, vol. 23, no. 9, pp. 661–692, 2006.
+[6] STMicroelectronics, VL53L0X datasheet DS11555, Rev. 6, Tables 12 and 13.
+[7] Rudyk et al., Sensors, vol. 20, no. 17, article 4841, 2020.
+https://pmc.ncbi.nlm.nih.gov/articles/PMC7506677/
+[8] A. Abdelhamed et al., “NTIRE 2019 Challenge on Real Image Denoising: Methods and
+Results,” CVPR Workshops, 2019, section 2.2.
+
+22
+Appendix A Repeating a run
+1.
+Double-click Start simulation.bat on Windows, or run bash start.sh on Ubuntu.
+2.
+Choose the task, the noise level and the floor, then press Start car.
+3.
+When the run ends, open Result for the pass or fail, the reasons and the plots. Each run
+keeps its recording and settings in its own folder in results.
+For a set of runs, scripts/run_many.py OUTPUT --tasks 1 2 --noise true sensors
+--seeds 21 22 23 24 25 runs each case in turn and saves the results and plots in the
+chosen folder. In the command, true is Normal and sensors is New noise.
+scripts/benchmark_sensors.py then replays the runs through every method. The project
+guide, docs/Guide.pdf, gives the full commands.
+
+23
+Appendix B Measurements needed on the car
+Table 9. Measurements in order of priority
+Measure
+How
+Setting it replaces
+Camera blur
+Take a picture of the track from the
+car. The tape of the next lane must be
+clear
+1 pixel blur
+Steering limits
+Drive a lane change slowly, then raise
+the turn limits step by step
+The gentler limits kept for
+the car
+Slip
+Drive a marked 5 m ten times and
+compare tape and encoder distance
+3% slip uncertainty
+Gyro
+Leave the car still for a few minutes
+and record it
+Gyro noise, offset and drift
+Encoder counts
+Turn a wheel ten full turns by hand
+453.2 counts per turn
+Wheel size and
+spacing
+Drive a known distance, then turn on
+the spot
+4.25 cm and 18.3 cm,
+measured by hand
+Range to the boxes
+Take readings from 0.3 to 1.2 m on the
+actual boxes
+Range limit, noise and
+missing readings
+Tape brightness
+Save images under the room lighting
+Fixed darkness limit
+Camera-to-wheel
+delay
+Film the car and its wheels while
+moving the tape
+Command delay

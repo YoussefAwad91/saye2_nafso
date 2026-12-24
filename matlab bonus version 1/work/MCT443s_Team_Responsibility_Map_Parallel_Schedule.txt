@@ -1,0 +1,349 @@
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Design & simulation foundation
+Tasks 01–10 | Design, procurement, manufacturing and simulation preparation.
+08–26 Dec 2026  |  Implementation complete: 24 Dec  |  Package ready: 26 Dec
+Start = earliest useful preparation; execute dependent work as its inputs become available. Dates are internal targets, not full-time
+allocations.
+Task / start → deadline
+Owner / work packages
+Supporter / assigned work
+01 | 08–10 DEC
+Mechanical design &
+kinematics
+Start CAD and kinematics now.
+Member 1 — Design CAD, mounts and
+chassis; check width/clearance; derive
+motion equations and model
+parameters.
+Not required
+02 | 08–11 DEC
+Manufacturing files
+Draft drawing/BOM templates;
+release after CAD approval.
+Member 1 — Release drawings,
+fabrication files and mechanical BOM.
+Member 3 — Review fabrication
+feasibility and available materials.
+03 | 08–10 DEC
+Electrical design
+Start electrical design using
+provisional geometry.
+Member 2 — Select motors, sensors,
+compute and power components;
+prepare schematic, protection, power
+budget and BOM.
+Member 1 — Check physical fit,
+mounting and cable routing.
+04 | 08–14 DEC
+Procurement & budget
+Source and quote now; buy
+approved items as released.
+Member 3 — Source and purchase all
+approved mechanical/electrical
+components; track orders, inventory
+and costs.
+Not required
+05 | 08–16 DEC
+Manufacturing & assembly
+Contact fabricators; build as
+approved drawings and parts
+arrive.
+Member 3 — Arrange fabrication, build
+chassis, install mounts and motors;
+inspect dimensions and repair defects.
+Member 1 — Resolve fit problems and
+revise CAD when needed.
+06 | 09–18 DEC
+Electrical assembly
+Prepare harness and bench tests;
+final install after parts/chassis.
+Member 2 — Lead wiring, power
+bring-up and protection checks;
+approve electrical readiness.
+Member 5 — Install wiring and
+components; perform physical
+bring-up checks.
+07 | 08–15 DEC
+Embedded firmware
+Start firmware with mocked
+interfaces; test on available
+hardware.
+Member 2 — Implement motor/servo
+interface, encoder acquisition,
+wheel-speed loops and watchdog.
+Member 7 — Verify
+firmware-to-ROS2 communication
+and driver interfaces.
+08 | 08–13 DEC
+Robot model & localization
+Start URDF and odometry with
+draft dimensions; update after
+CAD.
+Member 1 — Build URDF/Xacro;
+implement encoder odometry, IMU
+heading and state-estimation node.
+Member 7 — Integrate robot model;
+check TF frames and odometry topics.
+09 | 08–09 DEC
+ROS2 infrastructure & release
+Start workspace, messages and Git
+immediately.
+Member 7 — Set up workspace, Git,
+messages, topics and TF; maintain
+README and verify reproducibility;
+publish repo at submission only.
+Not required
+10 | 08–14 DEC
+Simulation & TD3
+environment
+Build tracks and training API now;
+update robot model as released.
+Member 7 — Build both Gazebo tracks,
+simulated sensors/actuators and the
+TD3 training interface.
+Member 1 — Verify geometry,
+kinematics, physical parameters and
+constraints.
+04: Order approved items by 11 Dec; all required parts in hand by 14 Dec.
+09: Workspace due 09 Dec; maintenance continues until official submission.
+Design of Autonomous Systems | Team responsibility map
+1 / 3
+
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Autonomy & integration
+Tasks 11–20 | Perception, control, TD3 and physical deployment.
+08–26 Dec 2026  |  Implementation complete: 24 Dec  |  Package ready: 26 Dec
+Start = earliest useful preparation; execute dependent work as its inputs become available. Dates are internal targets, not full-time
+allocations.
+Task / start → deadline
+Owner / work packages
+Supporter / assigned work
+11 | 08–11 DEC
+Base camera perception
+Use sample tape images; refine
+with actual camera.
+Member 4 — Implement calibration
+routines, preprocessing and black-tape
+segmentation.
+Not required
+12 | 08–14 DEC
+Lane & obstacle perception
+Draft tracking and range logic in
+parallel with Task 11.
+Member 4 — Track lanes, center and
+heading errors; detect range obstacles,
+estimate occupancy and confidence.
+Member 6 — Define controller inputs
+and validate tracking errors and
+avoidance triggers.
+13 | 08–14 DEC
+Baseline motion control
+Start controller with kinematics
+and mock errors.
+Member 6 — Implement lane following,
+heading stabilization and vehicle-speed
+control.
+Member 2 — Verify actuator limits
+and low-level speed-loop response.
+14 | 08–16 DEC
+Obstacle avoidance & planning
+Develop state machine using mock
+obstacle/lane data.
+Member 6 — Implement
+sensor-triggered decisions, lane-switch
+trajectories and completion logic.
+Member 4 — Validate obstacle
+triggers, lane selection and perception
+feedback.
+15 | 08–16 DEC
+Motion safety
+Define safety limits and stop logic;
+confirm with electrical design.
+Member 2 — Implement command
+limits, invalid-sensor handling, safe
+actuator mapping and stop logic.
+Member 6 — Define high-level stop
+conditions and feasible motion
+commands.
+16 | 09–17 DEC
+ROS2 simulation integration
+Integrate available nodes
+incrementally; use stubs for missing
+nodes.
+Member 7 — Connect all nodes, launch
+files and visualization; demonstrate
+topic communication.
+Member 6 — Integrate control
+commands and resolve controller
+interface conflicts.
+17 | 08–20 DEC
+Simulation acceptance &
+system bring-up
+Prepare acceptance checklist;
+deploy full system only after
+simulation passes.
+Member 5 — Verify both simulated
+tasks before deployment; bring up
+ROS2, firmware, localization and
+control on hardware.
+Member 7 — Diagnose simulation and
+launch failures; resolve software
+interfaces.
+18 | 08–21 DEC
+TD3 agent development
+Design agent now; train when the
+environment is usable.
+Member 6 — Define observations,
+actions and reward; train, tune and
+evaluate robustness; retain classical
+baseline.
+Member 4 — Define sensor
+observations and run parallel
+training/noise experiments.
+19 | 08–19 DEC
+Hardware sensor setup
+Prepare drivers and calibration
+tools; bench-test sensors as
+received.
+Member 5 — Set up compute, sensor
+drivers, connectivity and calibration for
+camera, IMU, encoders and range
+sensor.
+Member 2 — Verify electrical
+interfaces and assist sensor
+calibration.
+20 | 10–21 DEC
+Perception deployment
+Prepare deployment and replay
+tests; tune on hardware after
+setup.
+Member 5 — Deploy perception on the
+robot; collect real readings and tune
+field parameters.
+Member 4 — Analyze real data and
+correct lane and obstacle algorithms.
+17: Both simulated tasks must pass by 18 Dec; hardware system bring-up due 20 Dec.
+18: Start TD3 setup on 08 Dec; train as soon as the simulation interface is usable.
+Design of Autonomous Systems | Team responsibility map
+2 / 3
+
+AIN SHAMS UNIVERSITY  /  FACULTY OF ENGINEERING
+MCT443s
+Validation, bonuses & submission
+Tasks 21–30 | Field trials, both bonuses and final deliverables.
+08–26 Dec 2026  |  Implementation complete: 24 Dec  |  Package ready: 26 Dec
+Start = earliest useful preparation; execute dependent work as its inputs become available. Dates are internal targets, not full-time
+allocations.
+Task / start → deadline
+Owner / work packages
+Supporter / assigned work
+21 | 08–22 DEC
+Field trials & validation
+Prepare test plan and track; run full
+trials after bring-up.
+Member 3 — Set up tracks and
+obstacles; record camera data/ROS
+bags; test both tasks repeatedly and log
+errors, tape contacts and collisions.
+Member 5 — Configure logging,
+reproduce faults and operate the
+robot during trials.
+22 | 10–23 DEC
+Real-data perception
+debugging
+Prepare regression tests; fix
+real-data failures as logs arrive.
+Member 4 — Fix real-world perception
+failures and run regression tests on
+recorded data.
+Member 3 — After
+procurement/assembly, collect failure
+samples and run perception test
+cases.
+23 | 09–23 DEC
+Localization calibration
+Prepare calibration tools; correct
+using field measurements.
+Member 1 — Correct odometry/IMU
+calibration and state-estimation errors
+from field data.
+Member 5 — Perform physical
+calibration runs and provide
+measurements.
+24 | 10–24 DEC
+Physical controller tuning
+Prepare tuning method; validate on
+robot after bring-up.
+Member 6 — Tune tracking, speed and
+maneuver safety on real-world results.
+Member 5 — Operate robot and
+validate each parameter change.
+25 | 12–24 DEC
+TD3 hardware deployment
+Prepare inference interface; deploy
+after trained policy and hardware
+readiness.
+Member 5 — Deploy trained policy
+under controlled conditions; record
+comparison with baseline.
+Member 6 — Package the trained
+policy and analyze sim-to-real
+performance.
+26 | 08–24 DEC
+MATLAB/Simulink bonus
+Start model skeleton; update
+parameters and controllers as
+available.
+Member 2 — Implement
+vehicle/controller simulation; document
+tracking responses and submit model
+files.
+Member 1 — Supply kinematic model
+and parameters; validate responses.
+27 | 10–25 DEC
+Competition bonus
+Prepare timing protocol; optimize
+after safe physical trials.
+Member 3 — Lead timed trials; log best
+successful time for each task and
+prepare repeat runs.
+Member 6 — Tune speed profiles and
+balance time against navigation
+quality.
+28 | 08–26 DEC
+Technical report
+Set up report template; collect
+sections/evidence continuously.
+Member 3 — Collect each member's
+technical section, results and evidence;
+compile and format report; check
+requirements.
+Member 2 — Review electrical and
+technical consistency.
+29 | 08–26 DEC
+Video & responsibility sheet
+Record development now; edit
+final footage after physical trials.
+Member 3 — Edit 5–10 minute video
+from team recordings; compile
+individual contributions.
+Not required
+30 | 08–26 DEC
+Discussion preparation
+Collect decision evidence now;
+conduct final review after
+validation.
+Member 4 — Coordinate technical
+review and evidence of
+sensor-triggered avoidance; all
+members explain their own work.
+Member 6 — Review
+avoidance/control explanation and
+demonstrate decision logic.
+21: First complete trials by 22 Dec; repeat after corrections by 24 Dec.
+28–29: Collect evidence from day one; final report and video due 26 Dec.
+Official submission: Week 15 (estimated 27–31 Dec); exact day unconfirmed.
+Design of Autonomous Systems | Team responsibility map
+3 / 3

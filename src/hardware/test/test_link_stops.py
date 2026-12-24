@@ -17,17 +17,17 @@ NAMES = ['left_wheel_joint', 'right_wheel_joint']
 class Bench:
     """Both programs, wheels that turn as told, and a hand that sends wheel commands."""
 
-    def __init__(self, port, speed_control):
+    def __init__(self, port):
         self.context = rclpy.Context()
         rclpy.init(context=self.context, domain_id=95)
         self.command, self.closing, self.sent_at = None, False, 0.
         self.angles, self.turned_at = [0., 0.], time.monotonic()
         rclpy.init(domain_id=95)        # the two programs use the usual, shared context
-        settings = [Parameter('port', value=port), Parameter('speed_control', value=speed_control)]
+        settings = [Parameter('port', value=port)]
         self.esp = self.build(FakeEsp, settings)
         self.thread = threading.Thread(target=self.spin_esp)
         self.thread.start()
-        self.link = self.build(EspLinkNode, settings[:1])
+        self.link = self.build(EspLinkNode, settings)
         self.executor = SingleThreadedExecutor()
         self.executor.add_node(self.link)
 
@@ -86,9 +86,9 @@ class Bench:
         rclpy.shutdown(context=self.context)
 
 
-@pytest.fixture(params=[False, True], ids=['power', 'speed'])
-def bench(request, tmp_path):
-    bench = Bench(str(tmp_path / 'esp'), request.param)
+@pytest.fixture
+def bench(tmp_path):
+    bench = Bench(str(tmp_path / 'esp'))
     yield bench
     bench.close()
 
@@ -114,8 +114,9 @@ def test_pulled_cable(bench):
     bench.stays_off()
 
 
-def test_blocked_wheel_and_phone(bench):
+@pytest.mark.parametrize('fault', ['Left wheel not turning', ''], ids=['blocked wheel', 'stop on the phone'])
+def test_the_esp_stops_by_itself(bench, fault):
     bench.driving()
-    bench.esp.drive.stop('Left wheel not turning' if bench.esp.has_speed else '')      # or STOP on the phone
+    bench.esp.drive.stop(fault)
     bench.run(.5)
     bench.stays_off()

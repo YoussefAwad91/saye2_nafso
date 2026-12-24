@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The car's own programs on the simulated car, through the fake ESP32: full drives and stop tests.
 
-Usage: car_runs.py OUTPUT_FOLDER [--tasks 1 2] [--modes filter wheels] [--seeds 21 22 23] [--speed-control] [--stops]
+Usage: car_runs.py OUTPUT_FOLDER [--tasks 1 2] [--modes filter wheels] [--seeds 21 22 23] [--stops]
 One simulation at a time. Finished runs are kept, so the same line carries on where it stopped.
 """
 import argparse
@@ -21,19 +21,19 @@ WHEELS_ONLY = ROOT / 'src/bringup/config/wheels_only.yaml'
 STOPS = ['lane program killed', 'link program killed', 'cable unplugged', 'distance sensor fails']
 
 
-def launch(speed_control, **values):
+def launch(wheels_only, **values):
     """The car's launch file in place of the simulation's."""
     return ['ros2', 'launch', 'bringup', 'car.launch.py', 'fake_esp:=true', f"port:=/tmp/fake_esp_{os.environ['ROS_DOMAIN_ID']}",
-            f'speed_control:={str(speed_control).lower()}'] + [f'{k}:={v}' for k, v in values.items()]
+            f'wheels_only:={wheels_only}'] + [f'{k}:={v}' for k, v in values.items()]
 
 
-def drive(speed_control, words):
+def drive(wheels_only, words):
     """One recorded run by the usual evaluator, which only knows the simulation's own launch file."""
     start = subprocess.Popen
 
     def popen(command, *args, **kwargs):
         if command[:4] == ['ros2', 'launch', 'gazebo', 'sim.launch.py']:
-            command = launch(speed_control) + [w for w in command[4:] if not w.startswith('camera:=')]
+            command = launch(wheels_only) + [w for w in command[4:] if not w.startswith('camera:=')]
         return start(command, *args, **kwargs)
 
     subprocess.Popen = popen
@@ -68,7 +68,7 @@ def stop_test(kind, folder):
               'cable unplugged': lambda: setting('unplugged', 'true'), 'distance sensor fails': lambda: setting('range_works', 'false')}
     repairs = {'cable unplugged': lambda: setting('unplugged', 'false'), 'distance sensor fails': lambda: setting('range_works', 'true')}
     log = (folder / f"stop-{kind.replace(' ', '-')}.log").open('w')
-    process = subprocess.Popen(launch(False, task=1, wheels_only='true'), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    process = subprocess.Popen(launch('true', task=1), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     try:
         until(lambda: path and path[-1][1] > 1.5)
         breaks[kind]()
@@ -138,7 +138,7 @@ def alone(command, log):
 def main():
     os.environ.setdefault('ROS_DOMAIN_ID', '92')
     if sys.argv[1] == '--one':
-        return drive(sys.argv[2] == 'true', sys.argv[3:])
+        return drive(sys.argv[2], sys.argv[3:])
     if sys.argv[1] == '--stop':
         return stop_test(sys.argv[2], Path(sys.argv[3]))
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -146,7 +146,6 @@ def main():
     parser.add_argument('--tasks', type=int, nargs='+', default=[1, 2])
     parser.add_argument('--modes', nargs='+', choices=['filter', 'wheels'], default=['filter', 'wheels'])
     parser.add_argument('--seeds', type=int, nargs='+', default=[21, 22, 23])
-    parser.add_argument('--speed-control', action='store_true', help='the fake ESP32 has the proposed speed control')
     parser.add_argument('--stops', action='store_true', help='the stop tests instead of full drives')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -157,11 +156,11 @@ def main():
         return
     import run_plots
     for seed, task, mode in [(s, t, m) for s in args.seeds for t in args.tasks for m in args.modes]:
-        folder = args.output / f"{'speed' if args.speed_control else 'power'}_{mode}_task{task}_{seed}"
+        folder = args.output / f"{mode}_task{task}_{seed}"
         samples = folder / f'task{task}-true-{seed}-samples.jsonl'
         if not samples.with_name(samples.name.replace('samples.jsonl', 'summary.json')).exists():
             folder.mkdir(exist_ok=True)
-            alone(['--one', str(args.speed_control).lower(), '--task', str(task), '--noisy', 'true', '--seed', str(seed), '--output', str(folder)]
+            alone(['--one', str(mode == 'wheels').lower(), '--task', str(task), '--noisy', 'true', '--seed', str(seed), '--output', str(folder)]
                   + (['--extra-params', str(WHEELS_ONLY)] if mode == 'wheels' else []), folder / 'batch.log')
         try:
             result = run_plots.analyse(samples)[2]

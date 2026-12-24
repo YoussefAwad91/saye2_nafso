@@ -1,0 +1,6 @@
+# What is different on the real car. Everything else comes from src/bringup/config/params.yaml.
+# Only Youssef edits this file, so a pull never clashes with it.
+lane_detector_node:
+  ros__parameters:
+    black_threshold: 35             # 0 to 255. Tape missed: raise it. Floor seen as tape: lower it.
+    max_relative_brightness: 0.0    # off: the joints between the corridor tiles would look like tape

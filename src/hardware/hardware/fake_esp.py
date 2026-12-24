@@ -1,7 +1,6 @@
 """Stand-in for the car's ESP32, for the laptop: Hamza's serial format and rules, on a pseudo-terminal.
 
 Drive, Wheel and the line of readings follow firmware/rover (control.h, motion.h, rover.ino).
-SpeedLoop follows the proposed speed control and is used only with speed_control:=true.
 The motor is a guess: nobody has measured the real one yet.
 
 Try the stop rules while it runs:
@@ -39,11 +38,11 @@ class Drive:
     def __init__(self, epoch=1):
         self.epoch, self.fault, self.last = epoch, '', 0
         self.owner = self.client = self.seq = 0
-        self.target, self.speed = [0, 0], False
+        self.target = [0, 0]
 
     def stop(self, reason=''):
         self.owner = self.client = self.seq = 0
-        self.target, self.speed = [0, 0], False
+        self.target = [0, 0]
         self.epoch = (self.epoch + 1) % UINT32 or 1
         self.fault = reason or self.fault
 
@@ -56,15 +55,15 @@ class Drive:
             self.stop('Invalid command')
         return False
 
-    def command(self, src, line, now, speed_control=False):
+    def command(self, src, line, now):
         self.expire(now)
         if line == 'GET':
             return True
         if line == 'STOP':
             self.stop()
             return True
-        head = re.match(r'(ARM|RESET|DRIVE|SPEED) (\d+) (\d+)', line)
-        if not head or (head[1] == 'SPEED' and not speed_control) or max(int(head[2]), int(head[3])) >= UINT32:
+        head = re.match(r'(ARM|RESET|DRIVE) (\d+) (\d+)', line)
+        if not head or max(int(head[2]), int(head[3])) >= UINT32:
             return self.reject(src)
         kind, rest = head[1], line[head.end():]
         if int(head[2]) != self.epoch or (now - int(head[3])) % UINT32 > MAX_AGE_MS:
@@ -88,11 +87,10 @@ class Drive:
         if src != self.owner or int(client[1]) != self.client:
             return False
         values = re.fullmatch(r' (\d+) (-?\d+) (-?\d+)', rest)
-        limit = 3000 if kind == 'SPEED' else 100
-        if not values or not self.seq < int(values[1]) < UINT32 or max(abs(int(values[2])), abs(int(values[3]))) > limit:
+        if not values or not self.seq < int(values[1]) < UINT32 or max(abs(int(values[2])), abs(int(values[3]))) > 100:
             return self.reject(src)
         self.seq, self.last = int(values[1]), now
-        self.target, self.speed = [int(values[2]), int(values[3])], kind == 'SPEED'
+        self.target = [int(values[2]), int(values[3])]
         return True
 
 
@@ -124,29 +122,6 @@ class Wheel:
         return True
 
 
-class SpeedLoop:
-    """The proposed speed control: speed_loop.h. Called every 5 ms, returns power in percent."""
-    PER_SPEED, KP, KI, LIMIT, WINDOW = .9, .3, 2.5, 40., 20
-
-    def __init__(self):
-        self.old, self.slot, self.sum, self.speed = [0] * self.WINDOW, 0, 0., 0.
-
-    def tick(self, goal, count):
-        self.speed = (count - self.old[self.slot]) * 2 * math.pi / COUNTS_PER_TURN / (self.WINDOW * TICK_MS / 1000)
-        self.old[self.slot] = count
-        self.slot = (self.slot + 1) % self.WINDOW
-        if not goal:
-            self.sum = 0.
-            return 0.
-        way = math.copysign(1, goal)
-        error = way * (goal - self.speed)
-        more = self.sum + error * TICK_MS / 1000
-        power = self.PER_SPEED * abs(goal) + self.KP * error + self.KI * more
-        if not (power > self.LIMIT and error > 0) and not (power < 0 and error < 0):
-            self.sum = more
-        return way * max(0., min(self.LIMIT, self.PER_SPEED * abs(goal) + self.KP * error + self.KI * self.sum))
-
-
 class Motor:
     """A guess: 1067 RPM at full power (the seller's figure), friction, and .12 s to reach a new speed."""
 
@@ -164,13 +139,12 @@ class Motor:
 class FakeEsp(Node):
     def __init__(self):
         super().__init__('fake_esp')
-        for key, value in dict(port='/tmp/fake_esp', speed_control=False, range_works=True, imu_works=True, unplugged=False,
+        for key, value in dict(port='/tmp/fake_esp', range_works=True, imu_works=True, unplugged=False,
                                keeps_turning=[3., 4.], starts_turning=[6., 8.]).items():
             self.declare_parameter(key, value)
         self.path = self.value('port')
-        self.has_speed = self.value('speed_control')
         self.drive, self.seen = Drive(random.randrange(1, UINT32)), None
-        self.wheels, self.loops = [Wheel(), Wheel()], [SpeedLoop(), SpeedLoop()]
+        self.wheels = [Wheel(), Wheel()]
         self.motors = [Motor(*pair) for pair in zip(self.value('keeps_turning'), self.value('starts_turning'))]
         self.counts, self.base, self.rpm, self.window = [0, 0], [0, 0], [0., 0.], 0
         self.range, self.imu = (None, -1, 0), (None, 0)      # value, status, time; value, time
@@ -256,7 +230,7 @@ class FakeEsp(Node):
         for line in lines:
             text = line.decode('latin-1')
             good = len(text) <= 80 and all(' ' <= c <= '~' for c in text)
-            self.accepted = self.drive.command(UART, text if good else 'INVALID', now, self.has_speed)
+            self.accepted = self.drive.command(UART, text if good else 'INVALID', now)
 
     def control(self, now):
         """One pass of the ESP's 5 ms loop, and the motors behind it."""
@@ -269,8 +243,7 @@ class FakeEsp(Node):
             self.rpm = [60000 * (a - b) / (COUNTS_PER_TURN * (now - self.window)) for a, b in zip(self.counts, self.base)]
             self.base, self.window = self.counts[:], now
         for i, name in enumerate(('Left', 'Right')):
-            power = self.loops[i].tick(self.drive.target[i] / 100 if self.drive.speed else 0., self.counts[i])
-            if not self.wheels[i].tick(power if self.drive.speed else self.drive.target[i], self.counts[i], now):
+            if not self.wheels[i].tick(self.drive.target[i], self.counts[i], now):
                 self.drive.stop(f'{name} wheel not turning')
         for wheel, motor in zip(self.wheels, self.motors):
             motor.step(wheel.applied if self.drive.owner else 0, TICK_MS / 1000)
@@ -281,12 +254,10 @@ class FakeEsp(Node):
         mm, status, range_at = self.range if self.value('range_works') else (None, -1, self.range[2])
         imu, imu_at = self.imu if self.value('imu_works') else (None, 0)
         row = dict(v=1, ok=self.accepted, ms=now, epoch=d.epoch, owner=d.owner, client=d.client, seq=d.seq, fault=d.fault,
-                   target=[0, 0] if d.speed else d.target, pwm=[round(w.applied) for w in self.wheels], counts=self.counts,
+                   target=d.target, pwm=[w.applied for w in self.wheels], counts=self.counts,
                    rpm=[round(r, 2) for r in self.rpm], bad=[0, 0], wheel_ms=now,
                    mm=mm if now - range_at < 350 else None, range_status=status, range_ms=range_at,
                    imu=[round(v, 5) for v in imu] if imu and now - imu_at < 250 else None, imu_ms=imu_at)
-        if self.has_speed:
-            row['goal'] = d.target if d.speed else [0, 0]
         return (json.dumps(row, separators=(',', ':')) + '\n').encode()
 
 

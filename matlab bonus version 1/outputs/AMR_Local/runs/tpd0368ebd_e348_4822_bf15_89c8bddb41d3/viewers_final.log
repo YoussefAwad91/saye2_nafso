@@ -1,0 +1,63 @@
+Final figures | MATLAB 24.2.0.2833386 (R2024b) Update 4 | PCWIN64
+Source copy: C:\Users\Nada Morgan\AppData\Local\Temp\tpa6e11781_0399_4bec_b13c_6f46ad6a26f5
+MATLAB AMR interactive 3D verification
+MATLAB 24.2.0.2833386 (R2024b) Update 4 (PCWIN64)
+
+            completionTime: 33.2417
+               elapsedTime: 33.3000
+                   finishX: 10.0140
+         estimatedProgress: 9.8640
+            collisionCount: 0
+          tapeContactCount: 0
+       outerViolationCount: 0
+               lateralRMSE: 0
+           maxLateralError: 0
+               headingRMSE: 0
+           maxHeadingError: 0
+              positionRMSE: 4.0858e-14
+          maxPositionError: 7.5939e-14
+                   yawRMSE: 0
+               maxYawError: 0
+           maxAngularSpeed: 0
+    maxAngularAcceleration: 0
+         finishSegmentTime: 2.1000
+                stopReason: 'finished'
+
+Task 1: PASS
+PASS  Task 1 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 33.2417 s | Collisions 0 | Tape contacts 0 | Outer violations 0
+PASS  Task 1 geometry, camera/range samples, transforms and playback controls
+
+                        completionTime: 37.3838
+                           elapsedTime: 37.4000
+                               finishX: 10.0039
+                     estimatedProgress: 9.8543
+                            stopReason: 'finished'
+                              switches: 2
+                      completedChanges: 2
+                      dividerCrossings: 2
+                   dividerTapeContacts: 6
+    dividerContactSamplesOutsideChange: 0
+                     outerTapeContacts: 0
+                       outerViolations: 0
+                            collisions: 0
+                  minObstacleClearance: 0.1290
+                       laneKeepingRMSE: 0.0018
+                          positionRMSE: 4.0128e-04
+                      maxPositionError: 0.0010
+                               yawRMSE: 8.8662e-18
+                           maxYawError: 5.5511e-17
+                     finishInRightLane: 1
+                      finishFootprintY: [-0.2872 -0.1069]
+                     stoppedFootprintY: [-0.2872 -0.1069]
+                       maxAngularSpeed: 0.2527
+                maxAngularAcceleration: 0.8000
+
+Task 2: PASS
+PASS  Task 2 trace, estimator, controller, metrics and evaluator match baseline exactly
+      Actual finish 37.3838 s | Collisions 0 | Tape contacts 6 | Outer violations 0
+PASS  Task 2 geometry, camera/range samples, transforms and playback controls
+
+Both interactive viewers verified in base MATLAB.
+Both preview images saved.
+Final exported figures and both playback checks passed.

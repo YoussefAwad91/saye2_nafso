@@ -1,0 +1,48 @@
+Stage baseline | MATLAB 24.2.0.2833386 (R2024b) Update 4 | PCWIN64
+Original project: C:\Users\Nada Morgan\Documents\Codex\2026-12-24\new-chat\outputs\AMR_Local\runs\tpd0368ebd_e348_4822_bf15_89c8bddb41d3\original\MATLAB_AMR
+            completionTime: 39.8875
+               elapsedTime: 39.9000
+                   finishX: 10.0025
+         estimatedProgress: 9.8520
+            collisionCount: 0
+          tapeContactCount: 0
+       outerViolationCount: 0
+               lateralRMSE: 0
+           maxLateralError: 0
+               headingRMSE: 0
+           maxHeadingError: 0
+              positionRMSE: 1.2412e-04
+          maxPositionError: 5.0000e-04
+                   yawRMSE: 0
+               maxYawError: 0
+           maxAngularSpeed: 0
+    maxAngularAcceleration: 0
+         finishSegmentTime: 2.4500
+                stopReason: 'finished'
+
+                        completionTime: 43.4285
+                           elapsedTime: 43.4500
+                               finishX: 10.0043
+                     estimatedProgress: 9.8523
+                            stopReason: 'finished'
+                              switches: 2
+                      completedChanges: 2
+                      dividerCrossings: 2
+                   dividerTapeContacts: 6
+    dividerContactSamplesOutsideChange: 0
+                     outerTapeContacts: 0
+                       outerViolations: 0
+                            collisions: 0
+                  minObstacleClearance: 0.1291
+                       laneKeepingRMSE: 0.0017
+                          positionRMSE: 2.2916e-04
+                      maxPositionError: 3.0000e-04
+                               yawRMSE: 8.7314e-18
+                           maxYawError: 5.5511e-17
+                     finishInRightLane: 1
+                      finishFootprintY: [-0.2870 -0.1067]
+                     stoppedFootprintY: [-0.2869 -0.1067]
+                       maxAngularSpeed: 0.2223
+                maxAngularAcceleration: 0.8000
+
+Reproduced corrected baseline.

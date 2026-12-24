@@ -1,0 +1,9 @@
+Stage select | MATLAB 24.2.0.2833386 (R2024b) Update 4 | PCWIN64
+Subscripted assignment between dissimilar structures.
+
+Error in runLocalPhase5 (line 46)
+            rows(i)=trialRow(i-1,cfg,a,b);
+            ^^^^^^^
+Error in startInDesktop (line 16)
+        runLocalPhase5(char(stage));
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^

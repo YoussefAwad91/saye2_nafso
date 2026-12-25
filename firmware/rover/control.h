@@ -20,18 +20,24 @@ struct Reader {
     return true;
   }
   bool space(){ if (*p!=' ') return false; ++p; return true; }
-  bool percent(int &value){
+  bool whole(int &value,uint32_t limit){
     bool reverse=*p=='-';
     if (reverse) ++p;
     uint32_t magnitude;
-    if (!number(magnitude,100)) return false;
+    if (!number(magnitude,limit)) return false;
     value=reverse ? -int(magnitude) : int(magnitude);
     return true;
   }
 };
 
+// Power for one wheel, in tenths: percent lost to friction, then percent for each rad/s too slow,
+// each rad behind, and each rad behind per second.
+struct Gains { int friction=420, speed=70, place=250, trim=200; };
+
 struct Drive {
-  int owner=0, target[2]{};
+  int owner=0, target[2]{};         // percent, or counts per second when bySpeed
+  bool bySpeed=false;
+  Gains gains[2];
   uint32_t epoch=1, client=0, seq=0, last=0;
   const char *fault=nullptr;
   bool outputOK=true;
@@ -44,15 +50,16 @@ struct Drive {
     if (owner && now-last>=leaseMs) stop("Link timeout");
   }
   bool reject(int src) {
-    if (src==owner) stop("Invalid command");
+    // One damaged letter from the Pi is ignored: if no good line follows, the lease stops the wheels.
+    if (src==owner && src==phone) stop("Invalid command");
     return false;
   }
   bool command(int src, const char *s, uint32_t now) {
     expire(now);
     if (!strcmp(s,"GET")) return true;
     if (!strcmp(s,"STOP")) { stop(); return true; }
-    bool arm=!strncmp(s,"ARM ",4), reset=!strncmp(s,"RESET ",6);
-    if (!arm && !reset && strncmp(s,"DRIVE ",6)) return reject(src);
+    bool arm=!strncmp(s,"ARM ",4), reset=!strncmp(s,"RESET ",6), speed=!strncmp(s,"SPEED ",6), tune=!strncmp(s,"GAINS ",6);
+    if (!arm && !reset && !speed && !tune && strncmp(s,"DRIVE ",6)) return reject(src);
     Reader r{s+(arm?4:6)};
     uint32_t version,stamp,id,n;
     if (!r.number(version) || !r.space() || !r.number(stamp)) return reject(src);
@@ -63,6 +70,14 @@ struct Drive {
       if (*r.p || owner || !outputOK) return reject(src);
       fault=nullptr; stop(); return true;
     }
+    if (tune) {       // GAINS epoch ms wheel friction speed place trim, only while nobody drives
+      uint32_t wheel; int v[4];
+      if (owner || !r.space() || !r.number(wheel,1)) return reject(src);
+      for (int &value:v) if (!r.space() || !r.whole(value,1000) || value<0) return reject(src);
+      if (*r.p) return reject(src);
+      gains[wheel]={v[0],v[1],v[2],v[3]};
+      return true;
+    }
     if (!r.space() || !r.number(id) || !id) return reject(src);
     if (arm) {
       if (*r.p || fault || owner || !outputOK) return reject(src);
@@ -71,10 +86,40 @@ struct Drive {
     }
     if (src!=owner || id!=client) return false;
     int l,rgt;
-    if (!r.space() || !r.number(n) || n<=seq || !r.space() || !r.percent(l)
-        || !r.space() || !r.percent(rgt) || *r.p) return reject(src);
-    seq=n; last=now; target[0]=l; target[1]=rgt;
+    const uint32_t limit=speed?2000:100;
+    if (!r.space() || !r.number(n) || n<=seq || !r.space() || !r.whole(l,limit)
+        || !r.space() || !r.whole(rgt,limit) || *r.p) return reject(src);
+    bySpeed=speed; seq=n; last=now; target[0]=l; target[1]=rgt;
     return true;
+  }
+};
+
+// Holds one wheel's speed, 200 times a second. It never looks at the other wheel.
+// Same rule as WheelPower in the Pi's esp_link_node.py.
+struct Holder {
+  int way=0;
+  float place=0, trim=0;            // rad
+  int64_t past[4]{};
+  unsigned at=0;
+  int percent(int goal, int64_t count, const Gains &g) {
+    constexpr float rad=6.2831853f/454, dt=.005f, mostBehind=2, mostTrim=50;
+    float speed=(count-past[at])*rad/(4*dt), now=count*rad, want=goal*rad;
+    past[at]=count; at=(at+1)%4;
+    int sign=(goal>0)-(goal<0);
+    if (sign!=way) { way=sign; place=now; trim=0; }
+    if (!sign) return 0;
+    place+=want*dt;
+    float behind=place-now;
+    if (behind>mostBehind) behind=mostBehind;
+    if (behind<-mostBehind) behind=-mostBehind;
+    place=now+behind;
+    trim+=g.trim*.1f*behind*dt;
+    if (trim>mostTrim) trim=mostTrim;
+    if (trim<-mostTrim) trim=-mostTrim;
+    float power=sign*(g.speed*.1f*(want-speed)+g.place*.1f*behind+trim)+g.friction*.1f;
+    if (power<0) power=0;           // too fast: let it roll
+    if (power>100) power=100;
+    return sign*int(power+.5f);
   }
 };
 

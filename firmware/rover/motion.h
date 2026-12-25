@@ -5,7 +5,8 @@
 #include "soc/gpio_reg.h"
 
 namespace rover {
-constexpr int encoderForward[2]={-1,1};
+// Both were the other way round: on the floor the counts fell when the car drove forward (24 Dec 2026).
+constexpr int encoderForward[2]={1,-1};
 constexpr float countsPerTurn=454.0f;
 // User correction: D1 and D3 drive the rover forward, D0 and D2 backward.
 constexpr int forwardIndex[2]={1,3};
@@ -26,6 +27,7 @@ Drive drive;
 Readings live;
 Counter encoder[2];
 Wheel wheel[2];
+Holder holder[2];
 
 inline unsigned IRAM_ATTR readAB(int i) {
   // All four fixed inputs are on the same 32..39 input register.
@@ -86,7 +88,9 @@ void controlLoop(void *) {
         live.rpm[i]=60000.0f*(count-base[i])/(countsPerTurn*(now-window));
         base[i]=count;
       }
-      if (!wheel[i].tick(drive.target[i],count,now))
+      // The holder also runs while DRIVE gives percent, so its last 20 ms of counts are always right.
+      int held=holder[i].percent(drive.bySpeed?drive.target[i]:0,count,drive.gains[i]);
+      if (!wheel[i].tick(drive.bySpeed?held:drive.target[i],count,now))
         drive.stop(i?"Right wheel not turning":"Left wheel not turning");
     }
     if (update) window=now;

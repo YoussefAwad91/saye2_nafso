@@ -35,7 +35,8 @@ int main() {
   assert(!cmd(d,phone,1500,"ARM %u %u %u",old,1500,7));                      // old session cannot enable
   assert(cmd(d,uart,1500,"ARM %u %u %u",d.epoch,1500,9) && d.owner==uart);
   assert(cmd(d,uart,1510,DRIVE,d.epoch,1500,9,5,20,20));
-  assert(!cmd(d,uart,1520,DRIVE,d.epoch,1500,9,5,20,20) && !d.owner);        // repeated sequence stops
+  assert(!cmd(d,uart,1520,DRIVE,d.epoch,1500,9,5,20,20) && d.owner==uart);   // repeated or damaged from the Pi: ignored,
+  d.expire(1910); assert(!d.owner && d.fault);                               // and with nothing good after it, the lease stops
   d=Drive{};
   for (const char *bad:{"DRIVE 1 1000 7 1 101 0","DRIVE 1 1000 7 1 5","DRIVE 1 1000 7 1 5 5 5","DRIVE 1 1000 7 1 nan 0","JUMP",""}) {
     d.stop(); d.fault=nullptr; d.epoch=1;

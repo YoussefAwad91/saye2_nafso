@@ -1,0 +1,12 @@
+# Task 2 only, on top of pi/car.yaml. start_car.sh loads it with task:=2 (also with tests:=true task:=2).
+# The second lane is on the LEFT. A wall is on the right.
+/**:
+  ros__parameters:
+    change_lane_before_box_m: 1.5       # the distance sensor starts the change. 0.0: change at the distances below instead
+    other_lane_known: true              # two lanes: no need to see the other one first
+    change_lane_at_m: [0.35, 4.6]       # without the sensor: metres from the start line. With it only the number of boxes counts
+lane_controller_node:
+  ros__parameters:
+    lane_change_length_m: 1.6           # how long one S is. Shorter turns the nose more. The course: 2.1
+    wheels_late_s: 0.0                  # carries each picture forward over its delay. Off until it is tried on the car
+    learn_pull_from_camera_s: 0.3       # learns the pull to one side from the camera: the right tyre slips more when it is pushed

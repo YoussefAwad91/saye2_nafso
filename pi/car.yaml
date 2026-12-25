@@ -1,20 +1,50 @@
 # What is different on the real car. Everything else comes from src/bringup/config/params.yaml.
-# Only Youssef edits this file, so a pull never clashes with it.
+# On the Pi, change only this file and task2.yaml, so a pull never clashes.
+# These are the settings of the good Task 2 drives of 24 Dec 2026, on the granite floor at 45 cm/s.
+# What the car measures about itself (camera tilt, wheel power) is kept in pi/measured and comes on top of this.
 camera_node:
   ros__parameters:
+    frames_per_s: 30.0              # the car steers on every new picture
     upside_down: true               # how the camera is mounted: turns the picture 180 degrees
 lane_detector_node:
   ros__parameters:
-    camera_height_m: 0.15           # measured: floor to the middle of the lens
-    camera_pitch_rad: 0.504         # 28.9 deg down, worked out from two tapes 40 cm apart. Moved the camera? Redo both
     black_threshold: 35             # 0 to 255. Tape missed: raise it. Floor seen as tape: lower it.
-    max_relative_brightness: 0.85   # also tape: darker than this share of the floor beside it. Shiny tape needs it. 0.0 = off, if tile joints look like tape
+    max_relative_brightness: 0.70   # also tape: darker than this share of the floor beside it. Shiny tape needs it. 0.0 = off, if tile joints look like tape
     lane_width_tolerance: 0.15      # two tapes are a lane only if they look 40 cm apart, within this share. Keeps reflections out
-    roi_top_fraction: 0.2           # ignore the top fifth of the picture: far reflections look like tape
+    one_tape_ahead_m: 0.41          # read the direction along one tape, also when the other has left the picture. The offset is read this far in front of the lens
+    roi_top_fraction: 0.07          # ignore the top of the picture. The camera calibration sets it from the tilt
 lane_controller_node:
   ros__parameters:
-    camera_lookahead_m: 0.55        # axle to the floor where the lane offset is read, with this camera mount
+    cruise_speed_mps: 0.45
+    control_rate_hz: 40.0
+    lateral_gain: 3.0
+    steer_from_camera_only: true    # the tyres slip, so the wheels report turns that never happened
+    heading_gain: 2.0
+    heading_d_gain: 0.6             # PD on the camera's heading: catches a swing while it starts
+    outward_heading_boost: 2.0      # steer back harder while the nose points out of the lane
+    picture_gain: 0.6               # share of each new picture that is believed. 0.3 saw a wrong heading too late
+    slip_from_camera_m: 0.0         # it needs the wheels' heading. An offset that stays is steered away instead
+    learn_pull_from_wheels: false   # it fought the camera: with a slipping tyre the wheels feel turns that never happened
+    max_lane_follow_angular_speed_rps: 0.9
+    max_angular_speed_rps: 1.2
+    max_angular_acceleration_rps2: 6.0
+    start_acceleration_mps2: 0.2    # a gentle start: one tyre grips first and swings the nose to the right
+    min_lane_speed_ratio: 1.0       # do not slow down beside the middle, steer
 esp_link_node:
   ros__parameters:
+    swap_sides: false              # true: the ESP32's left is the car's right. Check: A on the test page must turn the car left
     counts_per_turn: -454.0         # minus: on this car the counts go down when a wheel turns forward
-    start_power: 35.0               # percent. 20 was too weak to start one wheel, 35 starts both
+    grip: [2.4, 0.96]               # ground each side covers for what its encoder counts, left and right. Measured on granite with the distance sensor and floor pictures. Another floor: measure again
+    ease_off: true                  # slow the whole car while a wheel is far behind: the motors share their power, so pushing one harder stalls the other
+    speed_up: 21.0                  # rad/s of ground more each second. Lower holds back the steering
+fake_esp:                           # the simulated car is wired the same way
+  ros__parameters:
+    swapped: false
+    grip: [1.0, 0.80]
+    counts_per_turn: -454.0
+diff_drive_controller_node:
+  ros__parameters:
+    wheel_track_m: 0.44             # real 0.183. The tyres slide sideways in a turn: with this it turns as much as asked
+localization_node:
+  ros__parameters:
+    wheel_track_m: 0.44             # the same as above

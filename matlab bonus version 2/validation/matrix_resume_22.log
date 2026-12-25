@@ -1,0 +1,7 @@
+task1_New_noise_22_wheels_plain 1 44.200 s stop x 10.8121 m (wall 102.6 s) 
+task2_New_noise_22_filter_plain 1 44.600 s stop x 10.6669 m (wall 96.6 s) 
+task2_New_noise_22_wheels_plain 1 45.000 s stop x 10.7558 m (wall 93.9 s) 
+task1_Harsh_22_filter_plain 1 43.600 s stop x 10.2023 m (wall 14.0 s) 
+task1_Harsh_22_wheels_plain 0 120.000 s stop x 11.5174 m (wall 18.2 s) incomplete_run
+task2_Harsh_22_filter_plain 1 45.800 s stop x 10.2630 m (wall 18.3 s) 
+task2_Harsh_22_wheels_plain 0 120.000 s stop x 4.0485 m (wall 20.9 s) incomplete_run;rear_not_finished;box_overlap_or_uncertain;physical_footprint_contact;wrong_maneuver_count;stop_not_settled

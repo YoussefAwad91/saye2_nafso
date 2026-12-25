@@ -1,0 +1,7 @@
+task1_New_noise_24_wheels_plain 1 44.000 s stop x 10.7136 m (wall 102.3 s) 
+task2_New_noise_24_filter_plain 1 44.200 s stop x 10.4988 m (wall 95.9 s) 
+task2_New_noise_24_wheels_plain 1 45.200 s stop x 10.7719 m (wall 94.3 s) 
+task1_Harsh_24_filter_plain 1 45.000 s stop x 10.2163 m (wall 17.1 s) 
+task1_Harsh_24_wheels_plain 1 47.000 s stop x 10.5966 m (wall 18.3 s) 
+task2_Harsh_24_filter_plain 1 47.000 s stop x 10.2202 m (wall 22.4 s) 
+task2_Harsh_24_wheels_plain 0 51.200 s stop x 11.0669 m (wall 22.2 s) outer_tape_overlap_or_uncertain

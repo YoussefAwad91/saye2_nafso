@@ -1,0 +1,20 @@
+PASS localization filter: 100 publications/checks, max state 6.11e-16, covariance 5.42e-20
+PASS localization wheels: 100 publications/checks, max state 1.11e-16, covariance 6.94e-18
+PASS Clean adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+PASS Normal adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+PASS New noise adapter: 245 inputs; max finite encoder/IMU error 5.55e-17; ToF exact
+PASS Harsh adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+Camera noise t=1.25: max 2, mean 0.01370 grey levels
+Camera noise t=5.00: max 2, mean 0.01392 grey levels
+Camera noise t=8.00: max 2, mean 0.01391 grey levels
+PASS lane detector: 4 reference RGB images
+PASS quintic avoidance: 100 reference points
+PASS mission, LaneController, RoadFrame and TurnTrim: 280 ticks; worst error 8.47e-16
+PASS Harsh FIFO, camera slots, diff-drive and watchdog: 160 ticks, max delta 0
+PASS 1 ms rolling plant, source geometry, 11-ray ToF (1.2245 m), RGB plain and corridor
+{Error using assert
+Assertion failed.
+
+Error in testRollingPlant (line 31)
+assert(plant.contact && plant.speed==0 && plant.pose(1)>3.72 && plant.pose(1)<3.9);
+} 

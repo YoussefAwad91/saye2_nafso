@@ -1,0 +1,2 @@
+PASS localization filter: 100 publications/checks, max state 6.11e-16, covariance 5.42e-20
+PASS localization wheels: 100 publications/checks, max state 1.11e-16, covariance 6.94e-18

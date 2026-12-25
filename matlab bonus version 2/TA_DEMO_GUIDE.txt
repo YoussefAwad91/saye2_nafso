@@ -1,0 +1,17 @@
+Standalone MATLAB demonstration
+Reference branch ahmed, commit 45129818e6532128f070200d9ea9789b6f00ed6e
+
+Extract the complete ZIP and set Current Folder to MATLAB_ROS2_Final in the MATLAB desktop.
+
+addpath(pwd)
+[f1,r1] = animateTask1();
+disp(r1.metrics)
+[f2,r2] = animateTask2();
+disp(r2.metrics)
+
+Click Play or drag the slider. Each animation computes its own drive.
+For metrics only, use r1 = runTask1(); or r2 = runTask2(); then display the metrics above.
+Default settings are Normal noise, seed 21, fused localization and plain floor.
+Task 1 follows a single lane. Task 2 changes lanes twice and finishes on the right.
+See README.md for localization, noise options, modified files and known differences.
+

@@ -1,0 +1,7 @@
+PASS Harsh FIFO, camera slots, diff-drive and watchdog: 160 ticks, max delta 0
+[Warning: UI components will not be included in the output.] 
+CAD corridor and camera visualization exported
+task1_Normal_21_filter_corridor 1 43.400 s stop x 10.6045 m (wall 101.9 s) 
+task1_Normal_21_wheels_corridor 1 46.000 s stop x 11.2509 m (wall 115.1 s) 
+task2_Normal_21_filter_corridor 0 120.000 s stop x 8.5010 m (wall 110.3 s) incomplete_run;rear_not_finished;outer_tape_overlap_or_uncertain
+task2_Normal_21_wheels_corridor 1 47.800 s stop x 11.3908 m (wall 140.1 s) 

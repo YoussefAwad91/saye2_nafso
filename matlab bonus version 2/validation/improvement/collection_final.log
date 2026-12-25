@@ -1,0 +1,2 @@
+84 MATLAB runs, 50 key-matched published ROS2 runs.
+Passes: plain EKF 40, plain wheel-only 32, corridor 4. Published agreements: 50 / 50

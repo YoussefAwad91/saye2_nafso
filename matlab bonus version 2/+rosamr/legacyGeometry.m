@@ -1,0 +1,13 @@
+function [geometry,world]=legacyGeometry(c,dt)
+% Adapt the pinned SDF collision primitives to Nada's footprint evaluator.
+b=c.robot.base; w=c.robot.wheels; cast=c.robot.casters;
+geometry.robot=struct('chassisSize',[b.length,b.width,b.height],'chassisCenterX',b.x_offset, ...
+    'wheelRadius',w.radius,'wheelWidth',w.width,'track',w.track,'casterRadius',cast.radius, ...
+    'casterCenterX',cast.x_offset,'bracket',c.robot.bracket);
+geometry.sim.dt=dt;
+tape=c.world.tape(:,1:4);
+world=struct('x',tape(1,1:2),'y',(tape([1,end],3)+tape([1,end],4))'/2, ...
+    'finishX',c.world.finish,'tape',tape,'divider',tape(2:end-1,:), ...
+    'obstacles',reshape(c.world.obstacles,[],6));
+world.obstacles=world.obstacles(:,1:4);
+end

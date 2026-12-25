@@ -1,0 +1,20 @@
+                     passed: 0
+                     reason: 'incomplete_run;rear_not_finished;outer_tape_overlap_or_uncertain'
+             positionRMSE_m: 0.0147
+                yawRMSE_rad: 0.0082
+                 laneRMSE_m: 0.4806
+           inside2Sigma_pct: 99.7322
+    minFootprintClearance_m: 0.1025
+          benchmarkBoxGap_m: 0.1000
+             outerTapeGap_m: -0.4800
+            collisionEvents: 0
+                laneChanges: 2
+                   switches: 2
+                    stopX_m: 8.5010
+                    stopY_m: -0.7268
+           rearPastFinish_m: -1.5594
+               axleFinish_s: NaN
+               rearFinish_s: NaN
+                 stopTime_s: 120.0000
+            missionFinish_s: NaN
+

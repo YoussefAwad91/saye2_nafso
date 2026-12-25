@@ -1,0 +1,29 @@
+MATLAB AMR Phase 3 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  Curved local odometry with IMU wraparound and two global starts
+      Maximum position error 0.000010719 m, yaw error 9.99e-16 rad
+
+Centered
+  Actual finish 39.8875 s | Stop 40.650 s | Stop axle x 10.1525 m | Estimated progress 10.0000 m
+  Lateral RMSE/max 0.000000 / 0.000000 m | Heading RMSE/max 0.000000 / 0.000000 rad
+  Localization position RMSE/max 0.000140 / 0.000500 m | Yaw RMSE/max 0 / 0 rad
+  Max yaw rate 0.000000 / 0.15 rad/s | Max yaw acceleration 0.000000 / 0.8 rad/s^2
+  Collisions 0 | Tape contacts 0 | Boundary violations 0 | IMU finish segment 3.20 s
+PASS  Nominal centered Task 1
+
+Unknown +0.05 m offset
+  Actual finish 40.0265 s | Stop 40.800 s | Stop axle x 10.1547 m | Estimated progress 10.0043 m
+  Lateral RMSE/max 0.010457 / 0.050000 m | Heading RMSE/max 0.029259 / 0.115953 rad
+  Localization position RMSE/max 0.000140 / 0.000420 m | Yaw RMSE/max 2.25e-18 / 1.39e-17 rad
+  Max yaw rate 0.114068 / 0.15 rad/s | Max yaw acceleration 0.800000 / 0.8 rad/s^2
+  Collisions 0 | Tape contacts 0 | Boundary violations 0 | IMU finish segment 3.25 s
+PASS  Task 1 with undisclosed initial lateral offset
+
+PASS  Natural end-of-track lane loss, bounded IMU finish, and safe-stop watchdogs
+PASS  Isolated perception/odometry/control dependencies and IMU-only heading update
+
+All 5 Phase 3 test groups passed.
+Both Task 1 plots exported.
+    {'MATLAB'}
+

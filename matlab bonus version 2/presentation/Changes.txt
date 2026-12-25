@@ -1,0 +1,38 @@
+Modified original files  0
+Deleted original files  0
+374 original files preserved, including the original README.
+
+Added files
++sayeview/camera.m
++sayeview/corridor.m
++sayeview/dashboard.m
++sayeview/drive.m
++sayeview/panelling.png
++sayeview/robot.m
++sayeview/solid.m
++sayeview/terrazzo.png
+README_GUI.md
+launchTask1GUI.m
+launchTask2GUI.m
+presentation/Changes.txt
+presentation/OriginalSHA256.csv
+presentation/Regression.csv
+presentation/RegressionLog.txt
+presentation/Task1.mp4
+presentation/Task2.mp4
+presentation/Verification.md
+presentation/screens/Task1.png
+presentation/screens/Task1_full.png
+presentation/screens/Task1_pending.png
+presentation/screens/Task1_settings.png
+presentation/screens/Task1_window.png
+presentation/screens/Task2.png
+presentation/screens/Task2_Elevated.png
+presentation/screens/Task2_Fixed.png
+presentation/screens/Task2_Inspection.png
+presentation/screens/Task2_Map.png
+presentation/screens/Task2_Mounted.png
+presentation/screens/Task2_full.png
+presentation/screens/Task2_pending.png
+presentation/screens/Task2_settings.png
+presentation/screens/Task2_window.png

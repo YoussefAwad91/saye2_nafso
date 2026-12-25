@@ -1,0 +1,7 @@
+PASS Clean adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+PASS Normal adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+PASS New noise adapter: 245 inputs; max finite encoder/IMU error 5.55e-17; ToF exact
+PASS Harsh adapter: 245 inputs; max finite encoder/IMU error 0; ToF exact
+Camera noise t=1.25: max 2, mean 0.01370 grey levels
+Camera noise t=5.00: max 2, mean 0.01392 grey levels
+Camera noise t=8.00: max 2, mean 0.01391 grey levels

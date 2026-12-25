@@ -1,0 +1,7 @@
+task1_New_noise_21_wheels_plain 1 44.400 s stop x 10.8720 m (wall 104.6 s) 
+task2_New_noise_21_filter_plain 1 44.600 s stop x 10.6940 m (wall 99.3 s) 
+task2_New_noise_21_wheels_plain 1 45.600 s stop x 10.9417 m (wall 96.2 s) 
+task1_Harsh_21_filter_plain 1 44.400 s stop x 10.2720 m (wall 15.5 s) 
+task1_Harsh_21_wheels_plain 1 49.400 s stop x 11.4081 m (wall 17.0 s) 
+task2_Harsh_21_filter_plain 1 46.400 s stop x 10.2513 m (wall 19.8 s) 
+task2_Harsh_21_wheels_plain 0 120.000 s stop x 11.5119 m (wall 22.1 s) incomplete_run

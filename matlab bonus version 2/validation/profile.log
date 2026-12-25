@@ -1,0 +1,22 @@
+  28.998     1 runRos2Task
+  28.740     1 run
+  22.573    91 PictureErrors>PictureErrors.apply
+   9.098   858 roundEven
+   3.122    91 detectLanes
+   1.168    74 renderCamera
+   0.669   187 PythonRandom>PythonRandom.PythonRandom
+   0.459   444 renderCamera>between
+   0.257     1 PictureErrors>PictureErrors.PictureErrors
+   0.224   182 detectLanes>neighbour
+   0.219     1 score
+   0.217   150 Localization>Localization.publish
+   0.201   182 detectLanes>straight
+   0.182     1 config
+   0.164     1 SensorNoise>SensorNoise.SensorNoise
+   0.108  2083 PythonRandom>PythonRandom.word
+   0.096   148 Localization>Localization.wheels
+   0.091   858 PythonRandom>PythonRandom.random
+   0.089     1 evaluateRun
+   0.087     1 SensorNoise>SensorNoise.reset
+    0.7542
+

@@ -1,0 +1,4 @@
+ [runs,pairs]=collectRos2Results; assert(height(runs)==84 && height(pairs)==50); plain=strcmp(runs.floor,'plain'); ekf=strcmp(runs.positionFrom,'filter'); assert(nnz(plain & ekf)==40 && all(runs.passed(plain & ekf))); disp(groupsummary(runs,{'floor','positionFrom'},'sum','passed')); fprintf('Classification agreements: %d / %d\n',nnz(pairs.passed==(pairs.rosPassed==" yes\)),height(pairs)); 
+                                                                                                                                                                                                                                                                                                                                                                               |
+{Error: String is not terminated properly.
+} 

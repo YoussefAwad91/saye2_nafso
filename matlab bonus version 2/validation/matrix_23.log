@@ -1,0 +1,11 @@
+[Warning: Directory already exists.] 
+[> In runRos2Matrix (line 10)] 
+task1_Clean_23_filter_plain 1 43.400 s stop x 10.6036 m (wall 46.1 s) 
+task1_Clean_23_wheels_plain 1 43.400 s stop x 10.6036 m (wall 35.9 s) 
+task2_Clean_23_filter_plain 1 44.200 s stop x 10.5702 m (wall 44.2 s) 
+task2_Clean_23_wheels_plain 1 44.200 s stop x 10.5762 m (wall 46.4 s) 
+task1_Normal_23_filter_plain 1 43.400 s stop x 10.6068 m (wall 37.8 s) 
+task1_Normal_23_wheels_plain 1 46.000 s stop x 11.2584 m (wall 39.9 s) 
+task2_Normal_23_filter_plain 1 44.200 s stop x 10.5734 m (wall 52.3 s) 
+task2_Normal_23_wheels_plain 1 47.400 s stop x 11.3618 m (wall 53.9 s) 
+task1_New_noise_23_filter_plain 1 43.400 s stop x 10.5960 m (wall 290.6 s) 

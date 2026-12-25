@@ -1,0 +1,3 @@
+PASS lane detector: 4 reference RGB images
+PASS quintic avoidance: 100 reference points
+PASS mission, LaneController, RoadFrame and TurnTrim: 280 ticks; worst error 8.47e-16

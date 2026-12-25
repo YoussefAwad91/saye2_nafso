@@ -1,0 +1,19 @@
+MATLAB AMR Phase 1 tests
+MATLAB 24.1.0.2537033 (R2024a) (PCWIN64)
+
+PASS  World dimensions, tape, spawns and obstacle layout
+PASS  Rear-axle geometry and 0.180 m overall width
+PASS  Straight line trajectory, maximum error 7.55e-15 m
+PASS  Circular trajectory, maximum errors 5.52e-15 m and 4.09e-14 rad; in-place turn
+PASS  Forward and inverse kinematics, maximum wheel-rate error 1.78e-15 rad/s
+PASS  Chassis and wheel collisions with axle clear; both obstacles and event count
+PASS  Tread-edge and caster tape contact, finite tape and event count
+PASS  Both outer boundaries, tangency, and open road ends
+PASS  Two completed divider crossings, partial contact and retreat excluded
+PASS  Axle finish at 0.006 s; elapsed trace time 0.020 s
+
+All 10 Phase 1 test groups passed.
+Required products reported by MATLAB:
+    {'MATLAB'}
+
+Both world PNGs exported.

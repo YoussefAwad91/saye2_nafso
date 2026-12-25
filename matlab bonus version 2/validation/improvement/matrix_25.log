@@ -1,0 +1,16 @@
+task1_Clean_25_filter_plain 1 43.400 s stop x 10.6018 m (wall 51.8 s) 
+task1_Clean_25_wheels_plain 1 43.400 s stop x 10.6018 m (wall 41.3 s) 
+task2_Clean_25_filter_plain 1 44.200 s stop x 10.5647 m (wall 49.7 s) 
+task2_Clean_25_wheels_plain 1 44.400 s stop x 10.6076 m (wall 47.6 s) 
+task1_Normal_25_filter_plain 1 43.400 s stop x 10.6015 m (wall 41.5 s) 
+task1_Normal_25_wheels_plain 1 46.000 s stop x 11.2545 m (wall 43.3 s) 
+task2_Normal_25_filter_plain 1 44.200 s stop x 10.5716 m (wall 58.8 s) 
+task2_Normal_25_wheels_plain 1 47.600 s stop x 11.4012 m (wall 56.1 s) 
+task1_Harsh_25_filter_plain 1 45.600 s stop x 10.2257 m (wall 27.6 s) 
+task1_Harsh_25_wheels_plain 0 120.000 s stop x 11.5180 m (wall 30.6 s) incomplete_run
+task2_Harsh_25_filter_plain 1 47.800 s stop x 10.2562 m (wall 28.3 s) 
+task2_Harsh_25_wheels_plain 0 120.000 s stop x 3.7524 m (wall 64.1 s) incomplete_run;rear_not_finished;box_overlap_or_uncertain;physical_footprint_contact;wrong_maneuver_count;stop_not_settled
+task1_New_noise_25_filter_plain 1 44.000 s stop x 10.7393 m (wall 97.7 s) 
+task1_New_noise_25_wheels_plain 1 44.400 s stop x 10.8645 m (wall 91.0 s) 
+task2_New_noise_25_filter_plain 1 47.800 s stop x 10.7031 m (wall 98.2 s) 
+task2_New_noise_25_wheels_plain 1 48.000 s stop x 10.8162 m (wall 93.5 s) 

@@ -1,0 +1,20 @@
+                     passed: 1
+                     reason: ''
+             positionRMSE_m: 0.0126
+                yawRMSE_rad: 0.0030
+                 laneRMSE_m: 2.3294e-04
+           inside2Sigma_pct: 99.2674
+    minFootprintClearance_m: 0.1091
+          benchmarkBoxGap_m: 0.1091
+             outerTapeGap_m: 0.0625
+            collisionEvents: 0
+                laneChanges: 2
+                   switches: 2
+                    stopX_m: 10.5745
+                    stopY_m: -0.1998
+           rearPastFinish_m: 0.5319
+               axleFinish_s: 40.9006
+               rearFinish_s: 41.0800
+                 stopTime_s: 44.2000
+            missionFinish_s: 43.2000
+

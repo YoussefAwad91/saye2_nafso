@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'lane_controller_node = control.lane_controller_node:main',
             'mission_manager_node = control.mission_manager_node:main',
+            'car_tests_node = control.car_tests_node:main',
         ],
     },
 

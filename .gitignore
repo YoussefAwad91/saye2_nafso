@@ -5,4 +5,5 @@ log
 __pycache__
 Project_description.md
 results
+pi/measured
 firmware/rover/wifi_local.h

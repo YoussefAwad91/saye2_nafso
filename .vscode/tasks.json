@@ -1,0 +1,26 @@
+{
+  // Terminal > Run Task. All but the last are for the Pi, with this folder open over Remote-SSH.
+  // Ctrl+C in the task's own terminal stops the car.
+  "version": "2.0.0",
+  "problemMatcher": [],
+  "presentation": { "panel": "dedicated", "focus": true, "clear": true },
+  "tasks": [
+    { "label": "Start test page", "type": "process", "command": "bash", "args": ["start_car.sh", "tests:=true"] },
+    { "label": "Start test page, camera only", "type": "process", "command": "bash", "args": ["start_car.sh", "tests:=true", "port:=none"] },
+    { "label": "Tune wheels in the air", "type": "process", "command": "python3", "args": ["pi/tune_wheels.py", "air"] },
+    { "label": "Tune wheels on the floor", "type": "process", "command": "python3", "args": ["pi/tune_wheels.py", "floor"] },
+    { "label": "Follow the lane", "type": "process", "command": "bash", "args": ["start_car.sh", "task:=1", "distance:=false"] },
+    {
+      // The test page with the simulated car. On Windows it runs inside WSL.
+      "label": "Simulated car on the laptop",
+      "type": "process",
+      "command": "bash",
+      "args": ["start_car.sh", "fake_esp:=true", "tests:=true", "floor:=corridor", "extra_params:=pi/car.yaml"],
+      "windows": {
+        "command": "wsl.exe",
+        "args": ["-d", "Ubuntu-24.04", "--cd", "${workspaceFolder}", "--", "bash", "-c",
+                 "AUTONOMOUS_WS=~/ros2_pi ./start_car.sh fake_esp:=true tests:=true floor:=corridor extra_params:=pi/car.yaml"]
+      }
+    }
+  ]
+}

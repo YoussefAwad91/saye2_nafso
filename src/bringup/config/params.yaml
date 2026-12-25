@@ -12,10 +12,18 @@ esp_link_node:
     clear_range_statuses: [2, 4]        # "Nothing in range": too little light back, or phase out of bounds (ST UM2356, table 4).
     imu_yaw_sign: 1.0                   # -1.0 if the reading falls when the car turns left. Not checked on the car yet.
     # The ESP32 only takes percent, so the Pi turns speed into power and corrects it from the encoders.
-    power_per_speed: 0.895              # Percent for each rad/s: 1067 RPM (111.7 rad/s) at 100 %.
-    power_trim_gain: 1.2                # How fast the power is corrected, percent for each rad of lag.
-    start_power: 10.0                   # Percent that gets a standing wheel moving.
-    max_power: 40.0                     # Never more than this many percent.
+    # With the new program on the ESP32, it holds each wheel's speed itself, 200 times a second:
+    # percent lost to friction, then percent for each rad/s too slow, rad behind, and rad behind per second.
+    # Tuned on motors fitted to the car's first floor drives (24 Dec 2026). pi/tune_wheels.py measures them on the car.
+    hold_left: [42.0, 7.0, 25.0, 20.0]
+    hold_right: [42.0, 7.0, 25.0, 20.0]
+    # With the first program on the ESP32, the Pi corrects the power itself, ten times a second:
+    start_power: [58.0, 58.0]           # Left and right wheel: percent that gets it moving.
+    friction_power: [42.0, 42.0]        # Left and right wheel: percent that friction takes while it turns.
+    speed_gain: 4.5                     # Percent for each rad/s too slow.
+    place_gain: 4.0                     # Percent for each rad behind where the wheel should be by now.
+    trim_gain: 4.0                      # Percent per second for each rad behind: learns a stiffer wheel.
+    max_power: 100.0                    # Never more than this many percent.
 
 lane_detector_node:
   ros__parameters:
@@ -52,8 +60,8 @@ lane_controller_node:
     lane_change_approach_length_m: 0.75         # Distance over which the curve reaches obstacle clearance.
     obstacle_pass_distance_m: 1.5              # Distance at which settling into the destination lane begins.
     obstacle_clearance_shift_m: 0.32           # Lateral displacement maintained beside an obstacle.
-    lateral_gain: 5.0                          # Lane-follow correction gain for lateral offset.
-    heading_gain: 4.0                          # Lane-follow correction gain for heading error.
+    lateral_gain: 3.0                          # Correction gain for lateral offset, also during lane changes.
+    heading_gain: 1.0                          # Lane-follow correction gain for heading error. 5.0 and 4.0 swung the car: its wheels answer .25 s late.
     lane_change_heading_gain: 8.0              # Heading gain while approaching/passing an obstacle.
     lane_change_settle_heading_gain: 6.0        # Heading gain while returning to the destination lane.
     max_angular_speed_rps: 0.60                # Absolute angular-speed limit for all control modes.
@@ -61,7 +69,7 @@ lane_controller_node:
     max_angular_acceleration_rps2: 3.0          # Maximum change in angular speed per second.
     min_lane_speed_ratio: 0.8                   # Minimum speed fraction near a lane boundary.
     min_adjacent_confidence: 0.1                # Minimum detector confidence accepted for an adjacent lane.
-    camera_lookahead_m: 0.65                    # Ground distance from the axle to where the camera reads the lane offset.
+    camera_lookahead_m: 0.55                    # Ground distance from the axle to where the camera reads the lane offset.
     control_rate_hz: 20.0                       # Lane-controller update frequency.
 
 mission_manager_node:
@@ -84,7 +92,7 @@ diff_drive_controller_node:
     wheel_command_topic: wheel_commands  # JointState velocity setpoints in rad/s.
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0425
+    wheel_radius_m: 0.0400
     wheel_track_m: 0.183
     command_timeout_sec: 0.5
 
@@ -97,7 +105,7 @@ localization_node:
     base_frame: localization/base_link
     left_wheel_joint: left_wheel_joint
     right_wheel_joint: right_wheel_joint
-    wheel_radius_m: 0.0425
+    wheel_radius_m: 0.0400
     wheel_track_m: 0.183
     update_rate_hz: 50.0
     sensor_timeout_sec: 0.5

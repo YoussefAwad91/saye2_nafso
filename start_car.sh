@@ -2,7 +2,10 @@
 # Start the car on the Raspberry Pi, or the same programs on the simulated car.
 #   ./start_car.sh task:=1                            the real car
 #   ./start_car.sh camera:=false                      only look at the ESP32's readings; the wheels stay off
-#   ./start_car.sh straight:=1.0                      one metre straight, without the camera
+#   ./start_car.sh tests:=true                        the page with small tests: http://PI-ADDRESS:8080
+#   ./start_car.sh tests:=true task:=2                the same page with the settings of Task 2 (pi/task2.yaml)
+#   ./start_car.sh task:=2 distance:=false            Task 2 without the distance sensor: changes lane by distance driven
+#   ./start_car.sh tests:=true port:=none             the same page with the camera only
 #   ./start_car.sh task:=1 fake_esp:=true             the laptop: simulated car behind a fake ESP32
 # The ESP32 is found on USB, else on the Pi's pins (/dev/ttyAMA4). The real car also loads pi/car.yaml.
 #   other switches: port:=/dev/... extra_params:=FILE (in place of pi/car.yaml) build:=true (build:=only builds and stops) distance:=false
@@ -49,7 +52,7 @@ if [[ -z "$port" ]]; then
   port=${found[0]}
 fi
 if [[ "$fake" != true ]]; then
-  [[ -r "$port" && -w "$port" ]] || { echo "No permission for $port. Run: sudo usermod -aG dialout $USER, then log in again." >&2; exit 1; }
+  [[ "$port" == none || ( -r "$port" && -w "$port" ) ]] || { echo "No permission for $port. Run: sudo usermod -aG dialout $USER, then log in again." >&2; exit 1; }
   for pid in $(pgrep -f 'lib/hardware/esp_link_node'); do
     if [[ -n "$(find "/proc/$pid/fd" -lname "$(readlink -f "$port")" 2>/dev/null)" ]]; then
       echo 'The car programs are already running. Stop them first with Ctrl+C in their window.' >&2; exit 1
@@ -58,6 +61,16 @@ if [[ "$fake" != true ]]; then
   if [[ -n "$extra" ]]; then
     echo "Settings of the real floor: $extra"
     pass+=("extra_params:=$extra")
+  fi
+  mkdir -p "$ROOT/pi/measured"
+  measured=$(find "$ROOT/pi/measured" -name '*.yaml' | sort | paste -sd,)
+  if [[ " ${pass[*]} " == *" task:=2 "* ]]; then
+    measured="${measured:+$measured,}$ROOT/pi/task2.yaml"
+  fi
+  pass+=("camera_file:=$ROOT/pi/measured/camera.yaml")
+  if [[ -n "$measured" ]]; then
+    echo "On top of it: $measured"
+    pass+=("measured:=$measured")
   fi
 fi
 

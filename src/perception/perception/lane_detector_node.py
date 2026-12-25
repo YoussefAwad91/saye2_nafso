@@ -8,12 +8,13 @@ from ament_index_python.packages import get_package_share_directory
 import cv2
 import numpy as np
 import rclpy
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from cv_bridge import CvBridge, CvBridgeError
 from interfaces.msg import LaneInfo
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
 import yaml
 
@@ -73,6 +74,13 @@ def _find_tape(grayscale, black_threshold, max_relative_brightness):
     return black | (darker & (grayscale < max_relative_brightness * floor.astype(np.float32)))
 
 
+def _runs(dark):
+    """Return (row, first column, last column) of every stretch of marked pixels, row by row."""
+    edges = np.diff(np.pad(dark, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    rows, first = np.nonzero(edges == 1)
+    return rows, first, np.nonzero(edges == -1)[1] - 1
+
+
 def _straight_line(rows, columns):
     """Return (slope, start) of the line most points lie on, so stray specks are ignored."""
     picked = np.arange(0, len(rows), max(1, len(rows) // 24))
@@ -86,6 +94,72 @@ def _straight_line(rows, columns):
     on_line = np.abs(slopes[:, None] * rows + starts[:, None] - columns) <= 2.5      # px
     best = on_line[int(on_line.sum(axis=1).argmax())]
     return np.polyfit(rows[best], columns[best], 1) if best.sum() >= 8 else None
+
+
+
+# Measured on the real floor, 24 Dec 2026. Tape: 1.8 cm wide and 31 % as bright as the floor beside it
+# (at most 61 %). Tile joint: .6 cm and 77 %. A line has to pass both, by its middle value.
+MIN_TAPE_WIDTH, MAX_TAPE_BRIGHTNESS = 0.006, 0.68
+
+
+def _one_tape(dark, roi_top, image_center, camera, lane_width_m, ahead_m, last, grayscale=None, two_lanes=False, reach=0.12):
+    """Read the lane from the clearest tape, also when the other one has left the picture.
+
+    last: (offset, heading) of the lane a moment ago. It tells whether this is the left or the
+    right tape. With two lanes the three tapes are all one lane apart, so each of them tells where that
+    lane is, also when the car has moved over to the other one. grayscale: the same rows, to tell tape from tile joints. ahead_m: how far in front of the lens the offset is read, as with two tapes.
+    reach: how far the lane may have moved since last.
+    """
+    hfov, pitch, camera_height = camera
+    focal = (2.0 * image_center + 1.0) / (2.0 * math.tan(hfov / 2.0))
+    middle = (roi_top + len(dark) - 1) / 2.0
+    rows, first, last_column = _runs(dark[::4])
+    rows, size = 4 * rows, last_column - first + 1
+    down = (roi_top + rows - middle) / focal
+    depth = camera_height / (math.sin(pitch) + down * math.cos(pitch) + 1e-12)
+    # As thick as tape: the dark specks of a granite floor are thinner. There are thousands, so they go first.
+    keep = ((0.0 < depth) & (depth < 1.5) & (size * depth / focal < 0.05) & (size * depth / focal >= 0.008)
+            & (first > 0) & (last_column < dark.shape[1] - 1))
+    rows, first, last_column, size, down, depth = (v[keep] for v in (rows, first, last_column, size, down, depth))
+    share = [0.0 if grayscale is None else grayscale[r, a:b + 1].min() / max(1.0, np.median(grayscale[r, max(0, a - 45):b + 46]))
+             for r, a, b in zip(rows, first, last_column)]       # its darkness beside the floor's
+    points, best = np.column_stack((depth * (math.cos(pitch) - down * math.sin(pitch)),
+                                    (image_center - (first + last_column) / 2.0) * depth / focal, size * depth / focal, share)), {}
+    for _ in range(3 if grayscale is None else 6):      # a tile joint may be the longest line
+        if len(points) < 10:
+            break
+        first, second = np.triu_indices(len(points[::max(1, len(points) // 40)]), 1)
+        some = points[::max(1, len(points) // 40)]
+        apart = np.abs(some[second, 0] - some[first, 0]) > 0.08
+        first, second = first[apart], second[apart]
+        if not first.size:
+            break
+        slope = (some[second, 1] - some[first, 1]) / (some[second, 0] - some[first, 0])
+        start = some[first, 1] - slope * some[first, 0]
+        near = np.abs(slope[:, None] * points[:, 0] + start[:, None] - points[:, 1]) < 0.012
+        near = near[int(near.sum(axis=1).argmax())]
+        if near.sum() < 10:
+            break
+        slope, start = np.polyfit(points[near, 0], points[near, 1], 1)
+        heading = math.atan(slope)
+        if grayscale is not None and (np.median(points[near, 2]) < MIN_TAPE_WIDTH
+                                      or np.median(points[near, 3]) > MAX_TAPE_BRIGHTNESS):
+            points = points[~near]      # a tile joint or a shadow
+            continue
+        for side in (1, -1):            # left tape, right tape
+            offset = slope * ahead_m + start - side * lane_width_m / 2.0 / math.cos(heading)
+            if two_lanes:
+                step = lane_width_m / math.cos(heading)
+                offset += step * round((last[0] - offset) / step)
+                side = 1 if slope * ahead_m + start > 0 else -1     # the tapes on each side of the car
+            wrong = max(abs(offset - last[0]) / reach, abs(heading - last[1]) / (0.35 * reach / 0.12))
+            if wrong < 1.0 and (side not in best or wrong < best[side][0]):
+                best[side] = wrong, float(offset), heading
+        points = points[~near]
+    if not best:
+        return None
+    # Both tapes: their mean. Each alone is a few degrees off, in opposite directions.
+    return tuple(sum(tape[i] for tape in best.values()) / len(best) for i in (1, 2))
 
 
 def _neighbour_contrast(grayscale, rows, centers, widths, side, widening):
@@ -126,7 +200,7 @@ def _neighbour_contrast(grayscale, rows, centers, widths, side, widening):
 def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
                     min_line_width_px, max_lane_width_fraction, min_valid_rows, camera,
                     max_relative_brightness=0.0, min_neighbour_contrast=0.0,
-                    lane_width_tolerance=0.0):
+                    lane_width_tolerance=0.0, dark=None):
     """Return estimates for the current, left-adjacent, and right-adjacent lanes.
 
     lane_width_tolerance: above 0, two tapes count as a lane only when they look as far apart
@@ -139,7 +213,7 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
 
     roi_top = int(height * roi_top_fraction)
     grayscale = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    dark_pixels = _find_tape(grayscale[roi_top:, :], black_threshold, max_relative_brightness)
+    dark_pixels = _find_tape(grayscale[roi_top:, :], black_threshold, max_relative_brightness) if dark is None else dark
     image_center = (width - 1) / 2.0
     min_separation = max(2 * min_line_width_px, int(width * 0.03))
     max_separation = width * max_lane_width_fraction
@@ -152,29 +226,22 @@ def _estimate_lanes(image, lane_width_m, roi_top_fraction, black_threshold,
     lane_rows = {'current': [], 'left': [], 'right': []}
     lane_centers = {'current': [], 'left': [], 'right': []}
     lane_widths = {'current': [], 'left': [], 'right': []}
-    for row_index, row in enumerate(dark_pixels):
-        pixels = np.flatnonzero(row)
-        if pixels.size < 2:
-            continue
-
-        breaks = np.flatnonzero(np.diff(pixels) > 1) + 1
-        runs = np.split(pixels, breaks)
-        line_centers = [
-            float(run.mean())
-            for run in runs
-            if min_line_width_px <= run.size <= max_line_width
-        ]
+    run_rows, first, last = _runs(dark_pixels)
+    wide = (min_line_width_px <= last - first + 1) & (last - first + 1 <= max_line_width)
+    run_rows, middles = run_rows[wide], (first[wide] + last[wide]) / 2.0
+    ends = np.searchsorted(run_rows, np.arange(len(dark_pixels) + 1))
+    for row_index in range(len(dark_pixels)):
+        line_centers = middles[ends[row_index]:ends[row_index + 1]]
         if len(line_centers) < 2:
             continue
 
         pairs = []
         if lane_width_tolerance > 0.0:
             expected = widening * (roi_top + row_index - horizon)
-            for index, left_x in enumerate(line_centers):
-                for right_x in line_centers[index + 1:]:
-                    separation = right_x - left_x
-                    if abs(separation - expected) <= lane_width_tolerance * expected:
-                        pairs.append(((left_x + right_x) / 2.0, separation))
+            apart = line_centers - line_centers[:, None]
+            for a, b in zip(*np.nonzero(np.abs(apart - expected) <= lane_width_tolerance * expected)):
+                if b > a:
+                    pairs.append(((line_centers[a] + line_centers[b]) / 2.0, apart[a, b]))
         else:
             for left_x, right_x in zip(line_centers, line_centers[1:]):
                 separation = right_x - left_x
@@ -275,6 +342,10 @@ class LaneDetectorNode(Node):
         self.declare_parameter('max_relative_brightness', 0.0)
         self.declare_parameter('min_neighbour_contrast', 0.0)
         self.lane_width_tolerance = self.declare_parameter('lane_width_tolerance', 0.0).value
+        # Above 0: go on with one tape. How far in front of the lens the offset is read (m).
+        self.one_tape_ahead = self.declare_parameter('one_tape_ahead_m', 0.0).value
+        self.two_lanes = self.declare_parameter('two_lanes', False).value       # Task 2: three tapes
+        self.last_lane = None       # when, offset, heading
         self.declare_parameter('min_line_width_px')
         self.declare_parameter('max_lane_width_fraction')
         self.declare_parameter('min_valid_rows')
@@ -296,13 +367,24 @@ class LaneDetectorNode(Node):
             'max_lane_width_fraction').value
         self.min_valid_rows = self.get_parameter('min_valid_rows').value
         self._validate_parameters()
+        self.add_on_set_parameters_callback(self._on_calibration)
 
         self.bridge = CvBridge()
         image_topic = self.get_parameter('image_topic').value
         lane_info_topic = self.get_parameter('lane_info_topic').value
         self.publisher = self.create_publisher(LaneInfo, lane_info_topic, 10)
         self.subscription = self.create_subscription(
-            Image, image_topic, self._on_image, qos_profile_sensor_data)
+            Image, image_topic, self._on_image,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))     # only the newest picture: waiting ones make the car steer late
+
+    def _on_calibration(self, parameters):
+        """The camera was calibrated while driving programs run: car_tests_node sends the new tilt."""
+        new = {p.name: p.value for p in parameters}
+        self.camera = (self.camera[0], new.get('camera_pitch_rad', self.camera[1]), self.camera[2])
+        self.roi_top_fraction = new.get('roi_top_fraction', self.roi_top_fraction)
+        self.two_lanes = new.get('two_lanes', self.two_lanes)
+        self.last_lane = None       # find the lane again
+        return SetParametersResult(successful=True)
 
     def _validate_parameters(self):
         if self.lane_width_m <= 0.0:
@@ -334,6 +416,9 @@ class LaneDetectorNode(Node):
             self.get_logger().warning(f'Unable to convert camera image: {error}')
             return
 
+        top = int(image.shape[0] * self.roi_top_fraction)
+        strip = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)[top:]
+        dark = _find_tape(strip, self.black_threshold, self.max_relative_brightness)
         current_lane, left_lane, right_lane = _estimate_lanes(
             image,
             self.lane_width_m,
@@ -346,7 +431,22 @@ class LaneDetectorNode(Node):
             self.max_relative_brightness,
             self.min_neighbour_contrast,
             self.lane_width_tolerance,
+            dark,
         )
+        now = image_msg.header.stamp.sec + image_msg.header.stamp.nanosec * 1e-9
+        recent = self.last_lane is not None and 0.0 <= now - self.last_lane[0] < 1.0
+        if self.one_tape_ahead > 0.0 and (recent or current_lane[0]):
+            # A line along one tape gives the direction far better than the few rows where
+            # both tapes show, and it still works when the other tape has left the picture.
+            found = _one_tape(
+                dark, top, (image.shape[1] - 1) / 2.0, self.camera, self.lane_width_m,
+                self.one_tape_ahead, self.last_lane[1:] if recent else current_lane[1:3], strip, self.two_lanes,
+                # After a missed picture the car has moved on. Under half a lane, or it could be the other tape
+                min(0.19, 0.12 + 0.4 * (now - self.last_lane[0])) if recent else 0.12)
+            # No line that is dark and wide enough: no lane. Better blind for a moment than following a joint.
+            current_lane = (True, *found, max(0.6, current_lane[3])) if found else (False, 0.0, 0.0, 0.0)
+        if current_lane[0]:
+            self.last_lane = now, *current_lane[1:3]
         lane_info = LaneInfo()
         lane_info.header = image_msg.header
         (lane_info.lane_detected, lane_info.lateral_offset,

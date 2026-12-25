@@ -7,7 +7,7 @@ import pytest
 
 import yaml
 
-from perception.lane_detector_node import (_estimate_lane, _estimate_lanes, _summarize_lane,
+from perception.lane_detector_node import (_estimate_lane, _estimate_lanes, _one_tape, _summarize_lane,
                                            camera_mount)
 from perception.obstacle_detector_node import _interpret_range
 
@@ -264,3 +264,34 @@ def test_the_cars_own_camera_sees_the_lane_beside_it():
             assert current[1] == pytest.approx(expected, abs=.005)
             alone = _road_picture(camera, offset, heading, (-.2, .2))
             assert not _estimate_lanes(alone, *arguments)[1][0]
+
+
+def test_one_tape_is_enough_when_the_car_knows_where_it_was():
+    """The right tape alone, seen by a car that points 20 degrees right of the lane."""
+    camera, ahead, heading, offset = (1.0856, 0.4906, 0.15), 0.41, np.radians(20.0), 0.12
+    focal, dark = 640 / (2 * np.tan(camera[0] / 2)), np.zeros((440, 640), bool)
+    for row in range(440):
+        down = (row + 40 - 239.5) / focal
+        depth = 0.15 / (np.sin(camera[1]) + down * np.cos(camera[1]))
+        x = depth * (np.cos(camera[1]) - down * np.sin(camera[1]))
+        left = offset - 0.2 / np.cos(heading) + (x - ahead) * np.tan(heading)
+        middle, half = 319.5 - left * focal / depth, 0.0095 * focal / depth
+        dark[row, max(0, int(middle - half)):max(0, int(middle + half))] = True
+    found = _one_tape(dark, 40, 319.5, camera, 0.4, ahead, (0.08, 0.2))
+    assert abs(found[0] - offset) < 0.01 and abs(found[1] - heading) < 0.02
+    assert _one_tape(dark, 40, 319.5, camera, 0.4, ahead, (-0.2, -0.2)) is None      # not where it was
+
+
+@pytest.mark.parametrize('width_m, brightness, is_tape', [
+    (0.018, 0.31, True), (0.018, 0.60, True), (0.006, 0.60, False), (0.018, 0.80, False)])
+def test_a_tile_joint_is_not_tape(width_m, brightness, is_tape):
+    """Tape is wider and darker than a joint between floor tiles. Values from the real floor."""
+    camera, ahead = (1.0856, 0.4906, 0.15), 0.41
+    focal, grey = 640 / (2 * np.tan(camera[0] / 2)), np.full((440, 640), 110, np.uint8)
+    for row in range(440):
+        down = (row + 40 - 239.5) / focal
+        depth = 0.15 / (np.sin(camera[1]) + down * np.cos(camera[1]))
+        middle, half = 319.5 - 0.2 * focal / depth, width_m / 2 * focal / depth
+        grey[row, max(0, round(middle - half)):max(0, round(middle + half))] = round(110 * brightness)
+    found = _one_tape(grey < 100, 40, 319.5, camera, 0.4, ahead, (0.0, 0.0), grey)
+    assert (found is not None) == is_tape

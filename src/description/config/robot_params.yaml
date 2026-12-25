@@ -18,7 +18,7 @@ base:
   mass_x: 0.086
   mass_z: -0.005
 wheels:
-  radius: 0.0425       # Measured on the car: 85 mm diameter (the CAD tyre was drawn at 89.8 mm)
+  radius: 0.0400       # As on the real car: 80 mm diameter (the CAD tyre was drawn at 89.8 mm)
   width: 0.0301
   mass: 0.0647         # wheel ~50 g (listings 43-85 g) + 14.7 g brass coupler
   track: 0.183         # Measured on the car, wheel centre to wheel centre
@@ -28,17 +28,18 @@ casters:
   radius: 0.006
   mass: 0.002          # ball only; caster body and spacer are in cad_parts.xacro
   x_offset: 0.171
-  bottom_z: -0.0425    # CAD: ball bottom, level with the wheel bottom, so the car sits flat
+  bottom_z: -0.0400    # CAD: ball bottom, level with the wheel bottom, so the car sits flat
 sensors:
   camera:
     frame: camera_link
     parent: base_link
-    # Set the holder to 20 deg below level. Its turning point stays where the CAD has it (CAD drawing: 27.5 deg).
-    x: 0.179             # CAD camera board, turned on the holder from 27.5 to 20 deg
+    # As on the real car on 24 Dec 2026: lens 15 cm above the floor, 28.9 deg down, worked out from its own pictures.
+    # The tilt changes whenever the body comes off; the camera calibration of the test page finds it again.
+    x: 0.179             # CAD camera board
     y: 0.0
-    z: 0.046
+    z: 0.1075            # lens 0.15 m above the floor, minus the wheel radius
     roll: 0.0
-    pitch: 0.349         # 20 deg down. With 27.5 deg the 62.2 deg view does not reach the lane beside this one
+    pitch: 0.504
     yaw: 0.0
     update_rate: 30
     width: 640
@@ -80,6 +81,6 @@ envelope:
   length: 0.2626
   width: 0.2131        # track + wheel width
   height: 0.1118
-  rear_extent: 0.0425
+  rear_extent: 0.0400
   front_extent: 0.2201
   status: CAD body with the measured wheels; front = adjustable camera mount, rear = tyre; total mass ~0.97 kg incl. power bank estimate

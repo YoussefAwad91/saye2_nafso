@@ -26,7 +26,6 @@ setup(
         'console_scripts': [
             'esp_link_node = hardware.esp_link_node:main',
             'fake_esp = hardware.fake_esp:main',
-            'straight_test = hardware.straight_test:main',
             'camera_node = hardware.camera_node:main',
         ],
     },

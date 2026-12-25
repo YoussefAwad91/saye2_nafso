@@ -105,16 +105,31 @@ class RoverLink:
     def _mine(self, d):
         return d["owner"] == 2 and d["client"] == self.client
 
+    def holds_speed(self):
+        """True when the program on the ESP32 can hold a wheel's speed by itself."""
+        return "damaged" in (self._wait(lambda d: True, 5) or {})
+
+    def speed(self, left, right):
+        """Wheel speeds in encoder counts per second. The ESP32 holds them."""
+        self._order("SPEED", round(left), round(right), 2000)
+
+    def gains(self, wheel, friction, speed, place, trim):
+        """How the ESP32 holds the speed of wheel 0 or 1, in percent. Only while nobody drives."""
+        d = self.latest()
+        self._send("GAINS", d["epoch"], d["ms"], wheel, *(round(10 * g) for g in (friction, speed, place, trim)))
+
     def drive(self, left, right):
         """Motor power in whole percent, -100 to 100."""
-        left, right = int(left), int(right)
-        if max(abs(left), abs(right)) > 100:
-            raise ValueError("Use -100 to 100")
+        self._order("DRIVE", int(left), int(right), 100)
+
+    def _order(self, kind, left, right, limit):
+        if max(abs(left), abs(right)) > limit:
+            raise ValueError(f"Use -{limit} to {limit}")
         d = self.latest()
         if not self._mine(d):
             raise RoverError(d["fault"] or "Drive is not enabled")
         self.seq += 1
-        self._send("DRIVE", d["epoch"], d["ms"], self.client, self.seq, left, right)
+        self._send(kind, d["epoch"], d["ms"], self.client, self.seq, left, right)
 
     def stop(self):
         self._send("STOP")

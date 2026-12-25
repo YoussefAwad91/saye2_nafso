@@ -1,7 +1,7 @@
 """Stand-in for the car's ESP32, for the laptop: Hamza's serial format and rules, on a pseudo-terminal.
 
 Drive, Wheel and the line of readings follow firmware/rover (control.h, motion.h, rover.ino).
-The motor is a guess: nobody has measured the real one yet.
+The motors follow the first drives of the real car, and like there, about 1 command in 200 arrives damaged.
 
 Try the stop rules while it runs:
     ros2 param set /fake_esp unplugged true
@@ -17,6 +17,7 @@ import signal
 import time
 import tty
 
+from hardware.esp_link_node import WheelPower
 import rclpy
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import SingleThreadedExecutor
@@ -26,7 +27,7 @@ from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import Imu, JointState, Range
 
 LEASE_MS, MAX_AGE_MS, COUNTS_PER_TURN = 400, 350, 454
-UART = 2
+PHONE, UART = 1, 2
 UINT32 = 2**32
 BYTE_S = 10 / 115200     # ten bits for each letter at 115200 baud
 TICK_MS = 5
@@ -37,6 +38,7 @@ class Drive:
 
     def __init__(self, epoch=1):
         self.epoch, self.fault, self.last = epoch, '', 0
+        self.by_speed, self.gains = False, [(42., 7., 25., 20.)] * 2
         self.owner = self.client = self.seq = 0
         self.target = [0, 0]
 
@@ -51,7 +53,7 @@ class Drive:
             self.stop('Link timeout')
 
     def reject(self, src):
-        if src == self.owner:
+        if src == self.owner == PHONE:      # a damaged line from the Pi is ignored; the lease stops the wheels if no good one follows
             self.stop('Invalid command')
         return False
 
@@ -62,7 +64,7 @@ class Drive:
         if line == 'STOP':
             self.stop()
             return True
-        head = re.match(r'(ARM|RESET|DRIVE) (\d+) (\d+)', line)
+        head = re.match(r'(ARM|RESET|DRIVE|SPEED|GAINS) (\d+) (\d+)', line)
         if not head or max(int(head[2]), int(head[3])) >= UINT32:
             return self.reject(src)
         kind, rest = head[1], line[head.end():]
@@ -73,6 +75,12 @@ class Drive:
                 return self.reject(src)
             self.fault = ''
             self.stop()
+            return True
+        if kind == 'GAINS':
+            values = re.fullmatch(r' ([01]) (\d+) (\d+) (\d+) (\d+)', rest)
+            if self.owner or not values or max(map(int, values.groups()[1:])) > 1000:
+                return self.reject(src)
+            self.gains[int(values[1])] = tuple(int(v) / 10 for v in values.groups()[1:])
             return True
         client = re.match(r' (\d+)', rest)
         if not client or not 0 < int(client[1]) < UINT32:
@@ -87,9 +95,9 @@ class Drive:
         if src != self.owner or int(client[1]) != self.client:
             return False
         values = re.fullmatch(r' (\d+) (-?\d+) (-?\d+)', rest)
-        if not values or not self.seq < int(values[1]) < UINT32 or max(abs(int(values[2])), abs(int(values[3]))) > 100:
+        if not values or not self.seq < int(values[1]) < UINT32 or max(abs(int(values[2])), abs(int(values[3]))) > (2000 if kind == 'SPEED' else 100):
             return self.reject(src)
-        self.seq, self.last = int(values[1]), now
+        self.by_speed, self.seq, self.last = kind == 'SPEED', int(values[1]), now
         self.target = [int(values[2]), int(values[3])]
         return True
 
@@ -122,38 +130,66 @@ class Wheel:
         return True
 
 
-class Motor:
-    """A guess: 1067 RPM at full power (the seller's figure), friction, and .12 s to reach a new speed."""
+class Holder:
+    """Holds one wheel's speed, 200 times a second: control.h, struct Holder. The rule itself is WheelPower."""
 
-    def __init__(self, keeps_turning, starts_turning):
-        self.keeps, self.starts, self.speed = keeps_turning, starts_turning, 0.
+    def __init__(self):
+        self.past, self.at, self.rule = [0] * 4, 0, WheelPower(0., 0., 0., 0., 0., 100.)
+
+    def percent(self, goal, count, gains):
+        rad = 2 * math.pi / COUNTS_PER_TURN
+        speed = (count - self.past[self.at]) * rad / .02
+        self.past[self.at], self.at = count, (self.at + 1) % 4
+        friction, self.rule.speed_gain, self.rule.place_gain, self.rule.trim_gain = gains
+        self.rule.start = self.rule.friction = friction
+        return self.rule.percent(goal * rad, speed, count * rad, .005)
+
+
+class Motor:
+    """Fitted to the real car on the floor, 24 Dec 2026: 35 % does nothing, 50 % barely starts a wheel,
+    and .5 s at 100 % rolls 60 to 70 cm. Friction is higher standing than moving, and changes along the way.
+    """
+
+    TOP, PUSH = 111.7, 122.      # rad/s: 1067 RPM, the seller's figure; rad/s2 at 100 %
+
+    def __init__(self, moving, standing, seed=0):
+        self.moving, self.standing, self.speed = moving, standing, 0.
+        self.random, self.rough, self.turned, self.next = random.Random(seed), 1., 0., 0.
 
     def step(self, power, seconds):
-        needed = self.keeps if abs(self.speed) > .05 else self.starts
-        goal = math.copysign((abs(power) - self.keeps) / (100 - self.keeps) * 111.7, power) if abs(power) > needed else 0.
-        self.speed += (goal - self.speed) * seconds / .12
-        if not goal and abs(self.speed) < .05:
+        if self.turned >= self.next:
+            self.rough, self.next = self.random.uniform(.88, 1.12), self.turned + 1.5
+        push = self.PUSH * (power / 100 - (self.speed / self.TOP if power else 0.))
+        friction = self.rough * (self.moving + (self.standing - self.moving) * math.exp(-(self.speed / 3.5)**2))
+        way = math.copysign(1, self.speed if abs(self.speed) > .02 else push)
+        if abs(self.speed) <= .02 and abs(push) <= friction:
             self.speed = 0.
+            return
+        speed = self.speed + (push - way * friction) * seconds
+        self.speed = 0. if self.speed * speed < 0 and abs(push) <= friction else speed
+        self.turned += abs(self.speed) * seconds
 
 
 class FakeEsp(Node):
     def __init__(self):
         super().__init__('fake_esp')
         for key, value in dict(port='/tmp/fake_esp', range_works=True, imu_works=True, unplugged=False,
-                               keeps_turning=[3., 4.], starts_turning=[6., 8.]).items():
+                               friction_moving=[42., 46.], friction_standing=[61., 66.], garbled=.005, seed=1, holds_speed=True,
+                               swapped=False, grip=[1., 1.], cover_left=[0., 0.], cover_right=[0., 0.], counts_per_turn=float(COUNTS_PER_TURN)).items():
             self.declare_parameter(key, value)
         self.path = self.value('port')
         self.drive, self.seen = Drive(random.randrange(1, UINT32)), None
-        self.wheels = [Wheel(), Wheel()]
-        self.motors = [Motor(*pair) for pair in zip(self.value('keeps_turning'), self.value('starts_turning'))]
+        self.wheels, self.holders, self.damaged = [Wheel(), Wheel()], [Holder(), Holder()], 0
+        self.motors = [Motor(*pair, seed=self.value('seed') + i) for i, pair in enumerate(zip(self.value('friction_moving'), self.value('friction_standing')))]
+        self.damage = random.Random(self.value('seed'))
         self.counts, self.base, self.rpm, self.window = [0, 0], [0, 0], [0., 0.], 0
         self.range, self.imu = (None, -1, 0), (None, 0)      # value, status, time; value, time
         self.accepted, self.incoming, self.outgoing = True, b'', []
-        self.ticked, self.told = None, 0.
+        self.ticked, self.told, self.angles = None, 0., [0., 0.]
+        self.joints = ['left_wheel_joint', 'right_wheel_joint'][::-1 if self.value('swapped') else 1]     # as wired on the car
         self.cable = None
         self.plug_in()
         self.pub = self.create_publisher(JointState, 'esp/wheel_commands', 10)
-        self.create_subscription(JointState, 'esp/joint_states', self.on_wheels, 10)
         self.create_subscription(Imu, 'esp/imu', self.on_imu, qos_profile_sensor_data)
         self.create_subscription(Range, 'esp/ultrasonic', self.on_range, qos_profile_sensor_data)
         self.create_timer(.01, self.step, clock=Clock(clock_type=ClockType.STEADY_TIME))
@@ -181,10 +217,6 @@ class FakeEsp(Node):
         own = now if self.get_parameter('use_sim_time').value else time.monotonic()
         return (int((own - age) * 1000) + 50000) % UINT32
 
-    def on_wheels(self, msg):
-        for i, joint in enumerate(('left_wheel_joint', 'right_wheel_joint')):
-            self.counts[i] = round(msg.position[msg.name.index(joint)] * COUNTS_PER_TURN / (2 * math.pi))
-
     def on_imu(self, msg):
         a, g = msg.linear_acceleration, msg.angular_velocity
         self.imu = [a.x, a.y, a.z, 30., g.x, g.y, g.z], self.millis(msg.header.stamp)
@@ -198,6 +230,14 @@ class FakeEsp(Node):
         else:
             self.range = None, 1 if math.isnan(msg.range) else 2, at      # too noisy, or too little light back
 
+    def cover(self, side):
+        """Ground a side covers for what its encoder counts: grip, or another value between cover_left (or _right) every 20 cm."""
+        least, most = self.value('cover_right' if side else 'cover_left')
+        if most <= 0.:
+            return self.value('grip')[side]
+        part = int(max(0., sum(self.angles) / 2 * .04) / .2)
+        return random.Random(1000 * self.value('seed') + 2 * part + side).uniform(least, most)
+
     def step(self):
         now = self.millis()
         if self.value('unplugged') != (self.cable is None):
@@ -208,10 +248,11 @@ class FakeEsp(Node):
             self.ticked += TICK_MS
             self.control(self.ticked)
         self.read(now)     # after the loop has caught up, so no command is newer than its clock
-        self.pub.publish(JointState(name=['left_wheel_joint', 'right_wheel_joint'], velocity=[m.speed for m in self.motors]))
+        # A slipping tyre covers less ground than its encoder counts.
+        self.pub.publish(JointState(name=self.joints, velocity=[m.speed * self.cover(i) for i, m in enumerate(self.motors)]))
         # The cable runs on real time: a slow simulator must not look like a pulled cable.
         real = time.monotonic()
-        if real - self.told >= .1:
+        if real - self.told >= (.05 if self.value('holds_speed') else .1):
             self.told = real
             line = self.readings(now)
             self.outgoing.append((real + len(line) * BYTE_S, line))
@@ -229,8 +270,9 @@ class FakeEsp(Node):
         *lines, self.incoming = self.incoming.split(b'\n')
         for line in lines:
             text = line.decode('latin-1')
-            good = len(text) <= 80 and all(' ' <= c <= '~' for c in text)
-            self.accepted = self.drive.command(UART, text if good else 'INVALID', now)
+            good = len(text) <= 80 and all(' ' <= c <= '~' for c in text) and self.damage.random() >= self.value('garbled')
+            self.accepted = good and self.drive.command(UART, text, now)
+            self.damaged += not self.accepted
 
     def control(self, now):
         """One pass of the ESP's 5 ms loop, and the motors behind it."""
@@ -243,10 +285,15 @@ class FakeEsp(Node):
             self.rpm = [60000 * (a - b) / (COUNTS_PER_TURN * (now - self.window)) for a, b in zip(self.counts, self.base)]
             self.base, self.window = self.counts[:], now
         for i, name in enumerate(('Left', 'Right')):
-            if not self.wheels[i].tick(self.drive.target[i], self.counts[i], now):
+            held = self.holders[i].percent(self.drive.target[i] if self.drive.by_speed else 0, self.counts[i], self.drive.gains[i])
+            if not self.wheels[i].tick(held if self.drive.by_speed else self.drive.target[i], self.counts[i], now):
                 self.drive.stop(f'{name} wheel not turning')
         for wheel, motor in zip(self.wheels, self.motors):
             motor.step(wheel.applied if self.drive.owner else 0, TICK_MS / 1000)
+        # The encoders sit on the motors, so they need no simulator. Without one, the wheels just turn in the air.
+        self.angles = [a + m.speed * TICK_MS / 1000 for a, m in zip(self.angles, self.motors)]
+        per_turn = COUNTS_PER_TURN if self.value('holds_speed') else self.value('counts_per_turn')
+        self.counts = [round(a * per_turn / (2 * math.pi)) for a in self.angles]
 
     def readings(self, now):
         """One line, field for field as rover.ino sends it."""
@@ -258,6 +305,8 @@ class FakeEsp(Node):
                    rpm=[round(r, 2) for r in self.rpm], bad=[0, 0], wheel_ms=now,
                    mm=mm if now - range_at < 350 else None, range_status=status, range_ms=range_at,
                    imu=[round(v, 5) for v in imu] if imu and now - imu_at < 250 else None, imu_ms=imu_at)
+        if self.value('holds_speed'):
+            row['damaged'] = [0, self.damaged]
         return (json.dumps(row, separators=(',', ':')) + '\n').encode()
 
 

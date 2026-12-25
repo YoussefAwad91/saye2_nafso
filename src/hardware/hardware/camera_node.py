@@ -5,6 +5,7 @@
 # ros2 run hardware camera_node --ros-args -p device:=/path/road.avi  video file, played in a loop
 # A webcam has another view: set camera_hfov_rad for the lane detector.
 
+from array import array
 import os
 import select
 import subprocess
@@ -119,7 +120,7 @@ class CameraNode(Node):
         message = Image(height=SIZE[1], width=SIZE[0], encoding='bgr8', step=3 * SIZE[0])
         message.header.frame_id = self.frame_id
         message.header.stamp = (self.get_clock().now() - Duration(seconds=age)).to_msg()
-        message.data = frame.tobytes()
+        message.data = array('B', frame.tobytes())      # plain bytes would be checked one by one: 9 times slower
         if self.context.ok():       # false while closing
             self.publisher.publish(message)
 

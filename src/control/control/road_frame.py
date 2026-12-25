@@ -49,6 +49,75 @@ class TurnTrim:
         return wanted_rps - self.per_metre * speed_mps
 
 
+class SlipTurn:
+    """How much a slipping tyre turns the car, learned from the camera.
+
+    The road does not turn. If it seems to turn while the car drives, the car turned and its
+    wheels did not notice.
+    """
+
+    def __init__(self, over_m=0.5, limit_per_m=1.2):
+        self.over, self.limit = over_m, limit_per_m
+        self.per_metre, self.last = 0.0, None
+
+    def update(self, turned_rad, driven_m):
+        """Return the turning, in rad per metre, that cancels the slip."""
+        new = 0.0 if self.last is None or not turned_rad else turned_rad - self.last
+        self.last = turned_rad
+        self.per_metre += (new - self.per_metre * driven_m) / self.over
+        self.per_metre = max(-self.limit, min(self.limit, self.per_metre))
+        return self.per_metre
+
+
+class HeadingRate:
+    """How fast the heading error changes, from the camera alone: the D of a PD control."""
+
+    def __init__(self, smooth_s=0.1):
+        self.smooth, self.rate, self.last = smooth_s, 0.0, None
+
+    def update(self, stamp, heading_rad):
+        """Return rad/s. A picture after a gap starts it again."""
+        if self.last is None or not 0.0 < stamp - self.last[0] < 0.25:
+            self.rate = 0.0
+        else:
+            dt = stamp - self.last[0]
+            new = max(-3.0, min(3.0, (heading_rad - self.last[1]) / dt))     # a real car does not turn faster
+            self.rate += (new - self.rate) * dt / (self.smooth + dt)
+        self.last = stamp, heading_rad
+        return self.rate
+
+
+def follow_camera(last, stamp, offset, heading, share=0.7):
+    """Return (time, offset, heading) of the lane from the pictures alone. A gap starts it again."""
+    if last is None or not 0.0 < stamp - last[0] < 0.5:
+        return stamp, offset, heading
+    return stamp, last[1] + share * (offset - last[1]), last[2] + share * (heading - last[2])
+
+
+class Ahead:
+    """Where the car will be when a new command reaches the wheels.
+
+    A picture is old when it is read, and the wheels answer late. What was ordered since then is known,
+    so it is added to what the picture shows. It uses the orders, not the wheel counts, which can be wrong.
+    """
+
+    def __init__(self, wheels_late_s):
+        self.late, self.orders = wheels_late_s, deque(maxlen=60)      # (time, m/s, rad/s, how long)
+
+    def order(self, now, speed, turn, seconds):
+        self.orders.append((now, speed, turn, seconds))
+
+    def predict(self, picture_time, beside, heading):
+        """(metres driven since the picture, distance to the lane, angle to the road) at that moment."""
+        driven = 0.0
+        for sent, speed, turn, seconds in self.orders:
+            if sent > picture_time - self.late:
+                heading -= turn * seconds
+                beside += speed * seconds * math.sin(heading)
+                driven += speed * seconds
+        return driven, beside, heading
+
+
 class RoadFrame:
     """The direction of the road and the centre line of the lane the car should be in."""
 
@@ -67,6 +136,7 @@ class RoadFrame:
         self.poses = deque(maxlen=60)
         self.doubts = deque(maxlen=pictures_to_start)    # pictures that do not fit, or came before the start
         self.angle = self.centre = self.seen = None
+        self.turned = 0.0       # sum of the corrections: how far the wheels were wrong about the car's direction
 
     def add_pose(self, stamp, x, y, yaw):
         self.poses.append((stamp, x, y, yaw))
@@ -97,6 +167,7 @@ class RoadFrame:
             if abs(turn) <= self.max_angle_jump and abs(step) <= self.max_offset_jump:
                 self.doubts.clear()
                 self.angle = wrap_angle(self.angle + self.gain * turn)
+                self.turned += self.gain * turn
                 self.centre = old + self.gain * step + self._across(x, y)
                 self.seen = stamp
                 return True

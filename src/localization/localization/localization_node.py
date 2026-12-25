@@ -97,7 +97,11 @@ class LocalizationNode(Node):
         if previous is not None and stamp <= previous:
             return
         alone = self.cfg['position_from'] == 'wheels'
-        if alone:       # the speeds are averages over the road just driven, so use them for that road too
+        if alone:       # speeds that cover exactly the road between two readings, however late the readings come
+            places = [msg.position[msg.name.index(self.cfg[k])] for k in ['left_wheel_joint', 'right_wheel_joint']]
+            if previous is not None and stamp - previous < .5:
+                rates = [(new - old) / (stamp - previous) for new, old in zip(places, self.places)]
+            self.places = places
             self.set_motion(rates, stamp-previous if previous is not None else .02)
         if self.accept(msg, 'wheel') is not None and not alone:
             self.set_motion(rates, stamp-previous if previous is not None else .02)

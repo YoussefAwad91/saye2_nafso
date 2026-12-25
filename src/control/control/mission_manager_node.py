@@ -50,6 +50,13 @@ class MissionManagerNode(Node):
         self.required_switches = self.get_parameter('required_switches').value
         self.finished = False
         self.finish_by_distance = self.declare_parameter('finish_by_distance', False).value
+        # Without a working distance sensor: change lane after these distances from the start line, at the axle.
+        self.change_at = []
+        if self.declare_parameter('change_lane_by_distance', False).value:
+            self.change_at = list(self.declare_parameter('change_lane_at_m', [1.2, 5.0]).value)
+        self.use_sensor = not self.change_at
+        # The course has two lanes, so the free one is known. At a box it is often not in the picture yet.
+        self.other_lane_known = self.declare_parameter('other_lane_known', False).value
         self.travelled = None      # start position plus the distance driven along the road
         self.road_yaw = 0.0        # the road's direction in the drifting estimate
         self.completed_switches = 0
@@ -107,7 +114,9 @@ class MissionManagerNode(Node):
     def _on_odometry(self, message):
         self.odom_stamp = self._stamp(message)
         position = message.pose.pose.position
-        if not self.lane_change_active:      # then the car points across the road
+        # During a lane change the car points across the road. Without a gyro the wheels do not know how much,
+        # and the way it drives is only about 5 cm longer than the road.
+        if self.finish_by_distance or not self.lane_change_active:
             turn = message.pose.pose.orientation
             self.road_yaw = 2 * math.atan2(turn.z, turn.w)
         if self.travelled is None:
@@ -116,6 +125,10 @@ class MissionManagerNode(Node):
             self.travelled += ((position.x - self.latest_position[0]) * math.cos(self.road_yaw)
                                + (position.y - self.latest_position[1]) * math.sin(self.road_yaw))
         self.latest_position = (position.x, position.y)
+        if self.change_at and self.travelled >= self.change_at[0] and not self.lane_change_active:
+            self.change_at.pop(0)
+            self.target_lane = 1 - self.target_lane
+            self.get_logger().info(f'{self.travelled:.2f} m driven: changing to the {"left" if self.target_lane else "right"} lane')
         self._maybe_rearm()
         progress = self.travelled if self.finish_by_distance else position.x
         if (not self.finished and progress >= self.finish_x
@@ -140,6 +153,8 @@ class MissionManagerNode(Node):
         if math.isnan(message.distance):
             return
         self.valid_range_stamp = self.range_stamp
+        if not self.use_sensor:
+            return
         if message.detected:
             self.obstacle_active = True
             self.clear_samples = 0
@@ -167,6 +182,8 @@ class MissionManagerNode(Node):
             lane.right_adjacent_confidence,
             self.min_adjacent_confidence,
         )
+        if next_lane is None and self.other_lane_known and lane.lane_detected:
+            next_lane = 1 - self.target_lane
         if next_lane is None:
             if not self.waiting_for_adjacent_lane:
                 self.get_logger().warning(

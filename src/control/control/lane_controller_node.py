@@ -4,6 +4,7 @@ import math
 import signal
 
 import rclpy
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist
@@ -13,8 +14,9 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, Int8
 
 from control.mission_logic import nearest_lane_estimate
-from control.road_frame import RoadFrame, TurnTrim
+from control.road_frame import Ahead, follow_camera, HeadingRate, RoadFrame, SlipTurn, TurnTrim
 from control.trajectory import (
+    lane_change_reference,
     lane_change_settled,
     lane_change_heading_gain,
     lane_centering_error,
@@ -24,6 +26,10 @@ from control.trajectory import (
     rate_limited_angular_speed,
     slow_for_turn,
 )
+
+
+THERE_M, THERE_RAD = .06, .26     # this near the new lane, the lane change is over. Wider limits let it swing out
+PULL_GAIN, MAX_PULL = 2., .3       # rad/m for each metre off the middle and metre driven; rad/m
 
 
 class LaneControllerNode(Node):
@@ -99,12 +105,41 @@ class LaneControllerNode(Node):
         )
         self.lookahead = float(self.get_parameter('camera_lookahead_m').value)
         self._validate_parameters(control_rate)
-        self.road = RoadFrame(self.lane_width, self.lookahead)
-        self.trim = TurnTrim()
+        # picture_gain: share of each new picture that is believed. More sees a wrong heading sooner, but shakes more.
+        self.road = RoadFrame(self.lane_width, self.lookahead, gain=self.declare_parameter('picture_gain', 0.3).value)
+        # Heading gain times this while the car is beside the middle and its nose points further out.
+        self.outward_boost = self.declare_parameter('outward_heading_boost', 1.0).value
+        # The D of a PD control: rad/s of steering for each rad/s the camera sees the heading error grow. 0: off
+        self.heading_d = self.declare_parameter('heading_d_gain', 0.0).value
+        self.heading_rate = HeadingRate()
+        # Follow the lane on what the camera sees, nothing else. Wheels that slip report turns that never
+        # happened, and they can outvote the camera until the car is out of the lane.
+        self.camera_only = self.declare_parameter('steer_from_camera_only', False).value
+        self.camera_lane = None         # (time of the picture, offset, heading), lightly smoothed
+        self.lane_changed = False       # True from the first lane change on
+        over = self.declare_parameter('slip_from_camera_m', 0.0).value      # learn a slipping tyre over this distance. 0: off
+        self.slip = SlipTurn(over) if over > 0.0 else None
+        # With slipping tyres and no gyro the wheels report turns that did not happen. Then only the camera may correct.
+        learn = self.declare_parameter('learn_pull_from_wheels', True).value
+        self.trim = TurnTrim() if learn else TurnTrim(limit_per_m=0.0)
+        # Or from the camera alone: what it sees the car turn, against what was asked .4 s before. In seconds; 0: off.
+        # Up to 2.5 rad/m, because a side that covers 90 % when the settings say 70 % already pulls 1.6 rad/m.
+        self.pull_from_camera = self.declare_parameter('learn_pull_from_camera_s', 0.0).value
+        # Above 0: build the speed up this gently from a stop. One tyre grips first and swings the nose; slowly, the camera catches it sooner.
+        self.start_acceleration = self.declare_parameter('start_acceleration_mps2', 0.0).value
+        self.start_speed = None
+        if self.pull_from_camera > 0.0:
+            self.trim = TurnTrim(self.pull_from_camera, limit_per_m=2.5, delay_steps=round(0.4 * control_rate))
+        self.pull = 0.0         # rad per metre, to cancel what the camera keeps seeing
+        self.add_on_set_parameters_callback(self._on_calibration)
         self.control_period = 1.0 / control_rate
+        # Carry each picture forward over the time that it and the wheels are late. How late the wheels answer, s; 0: off
+        late = self.declare_parameter('wheels_late_s', 0.0).value
+        self.ahead = Ahead(late) if late > 0.0 else None
 
         self.mission_stop = True
         self.stop_stamp = None
+        self.stopped_at = -math.inf
         self.lane_stamp = None
         self.settled_samples = 0
         self.failed = False
@@ -198,16 +233,42 @@ class LaneControllerNode(Node):
         if control_rate <= 0.0:
             raise ValueError('control_rate_hz must be positive')
 
+    def _on_calibration(self, parameters):
+        """The camera was calibrated again: forget the road seen with the old tilt."""
+        for parameter in parameters:
+            if parameter.name == 'camera_lookahead_m':
+                self.lookahead = parameter.value
+                self.road = RoadFrame(self.lane_width, self.lookahead, gain=self.road.gain)
+        return SetParametersResult(successful=True)
+
     def _on_stop(self, message):
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if message.data and not self.mission_stop:
+            self.stopped_at = now
+        elif self.mission_stop and not message.data and self.camera_only and now - self.stopped_at > 1.0:
+            # A new drive, maybe from another place: forget a lane change that was not finished.
+            self.lane_change, self.camera_lane, self.lane_changed = None, None, False
+            self.applied_lane = self.requested_lane
         self.mission_stop = message.data
-        self.stop_stamp = self.get_clock().now().nanoseconds * 1e-9
+        self.stop_stamp = now
 
     def _on_lane_info(self, message):
         self.lane_stamp = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
         self.lane_info = message
         if message.lane_detected:
-            self.road.add_picture(self.lane_stamp, message.lateral_offset,
-                                  message.heading_error, message.confidence)
+            if self.road.add_picture(self.lane_stamp, message.lateral_offset,
+                                     message.heading_error, message.confidence):
+                if not self.camera_only:
+                    self.heading_rate.update(self.lane_stamp, message.heading_error)
+            if self.camera_only:
+                self.heading_rate.update(self.lane_stamp, message.heading_error)
+                offset = message.lateral_offset
+                if self.lane_changed and self.camera_lane:
+                    # The detector may still name the old lane. All lanes are one width apart, so count from the last picture.
+                    # Compare the car's own place: the one ahead moves half a lane when a picture is missed in a turn.
+                    last = self.camera_lane[1] - self.lookahead * math.sin(self.camera_lane[2])
+                    offset += self.lane_width * round((last + self.lookahead * math.sin(message.heading_error) - offset) / self.lane_width)
+                self.camera_lane = follow_camera(self.camera_lane, self.lane_stamp, offset, message.heading_error)
         self._try_start_lane_change()
 
     def _on_odometry(self, message):
@@ -230,6 +291,10 @@ class LaneControllerNode(Node):
         self._try_start_lane_change()
 
     def _try_start_lane_change(self):
+        if (self.camera_only and not self.mission_stop and self.camera_lane and self.lane_change is None
+                and self.requested_lane != self.applied_lane):
+            self._start_camera_lane_change()
+            return
         if (self.requested_lane is None or self.requested_lane == self.applied_lane
                 or self.lane_change is not None or self.lane_info is None
                 or self.odometry is None or self.road.angle is None):
@@ -284,6 +349,41 @@ class LaneControllerNode(Node):
             f'Starting smooth lane change to '
             f'{"left" if self.applied_lane == 1 else "right"}')
 
+    def _start_camera_lane_change(self):
+        """Aim for the next lane. From now on the pictures are read as distances to that lane."""
+        if self.requested_lane == 0 and not self.lane_changed:
+            return      # a wall is beside the right lane: right only after going left in this drive
+        stamp, offset, heading = self.camera_lane
+        if self.get_clock().now().nanoseconds * 1e-9 - stamp > .3:
+            return
+        offset += self.lane_width if self.requested_lane == 1 else -self.lane_width
+        self.camera_lane, self.lane_changed = (stamp, offset, heading), True
+        self.lane_change = {'shift': offset * math.cos(heading) - self.lookahead * math.sin(heading), 'driven': 0.0}
+        self.applied_lane = self.requested_lane
+        self._publish_lane_change_active(True)
+        self.get_logger().info(f'Changing to the {"left" if self.applied_lane == 1 else "right"} lane by the camera')
+
+    def _bend_lane(self, beside, heading, driven_since):
+        """During a lane change: (distance, angle) to a line that slides over to the new lane, and its curve.
+
+        The camera says where the car is and where it points. The wheels only say how far along the line
+        it is, so a wheel that counts wrong makes the change a little longer or shorter, not crooked.
+        """
+        change, length = self.lane_change, self.lane_change_length
+        speed = max(0.0, self.odometry.twist.twist.linear.x)
+        change['driven'] += speed * self.control_period
+        if change['driven'] > 0.4 * length and abs(beside) < THERE_M and abs(heading) < THERE_RAD:
+            change['driven'] = length       # the camera says it is there. The wheels can count far too little
+            change['shift'] = 0.0
+        place = change['driven'] + driven_since
+        moved, angle = lane_change_reference(place / length, change['shift'], length)
+        curve = (lane_change_reference((place + 0.01) / length, change['shift'], length)[1] - angle) / 0.01
+        if change['driven'] >= length:
+            self.lane_change = None
+            self.get_logger().info('Lane change complete')
+            self._publish_lane_change_active(False)
+        return beside - (change['shift'] - moved), self._wrap_angle(heading + angle), curve
+
     def _control_step(self):
         command = Twist()
         now = self.get_clock().now().nanoseconds * 1e-9
@@ -294,9 +394,10 @@ class LaneControllerNode(Node):
                 or self.lane_stamp is None or not -.05 <= now - self.lane_stamp <= .5):
             self.publisher.publish(command)
             self.last_angular_speed = 0.0
+            self.start_speed = None
             return
 
-        if self.lane_change is not None:
+        if self.lane_change is not None and not self.camera_only:
             angular_speed = self._track_lane_change()
             if self.failed:
                 self.publisher.publish(command)
@@ -317,13 +418,25 @@ class LaneControllerNode(Node):
             self.lane_info,
             self.min_adjacent_confidence,
         )
+        seen = self.camera_only and self.camera_lane and now - self.camera_lane[0] <= .5
+        if seen:            # a moment without a lane: go on with the last picture
+            lane_estimate = self.camera_lane[1:]
         if lane_estimate is None:
             self.publisher.publish(command)
             self.last_angular_speed = 0.0
             return
 
         lane_offset, heading_error = lane_estimate
-        if self.road.angle is not None and now - self.road.seen <= 1.:
+        curve = 0.0         # rad per metre
+        if seen and (self.lane_change or self.ahead):
+            beside, driven = lane_offset * math.cos(heading_error) - self.lookahead * math.sin(heading_error), 0.0
+            if self.ahead:
+                driven, beside, heading_error = self.ahead.predict(self.camera_lane[0], beside, heading_error)
+            if self.lane_change:
+                # The odometry is about as old as the wheels are late, so what is ordered since then counts too.
+                beside, heading_error, curve = self._bend_lane(beside, heading_error, driven)
+            lane_offset = beside + self.lookahead * math.sin(heading_error)
+        if not seen and self.road.angle is not None and now - self.road.seen <= 1.:
             # The same reading, carried forward from when the picture was taken.
             error, heading_error = self.road.errors(*self._pose())
             lane_offset = error + self.lookahead * math.sin(heading_error)
@@ -338,16 +451,37 @@ class LaneControllerNode(Node):
             self.max_center_offset,
             self.min_lane_speed_ratio,
         )
+        if self.start_acceleration > 0.0:
+            begin = max(0.0, self.odometry.twist.twist.linear.x) if self.start_speed is None else self.start_speed
+            self.start_speed = min(self.cruise_speed, begin + self.start_acceleration * self.control_period)
+            lane_speed = min(lane_speed, self.start_speed)
+        heading_gain = self.heading_gain
+        beside = lane_offset - self.lookahead * math.sin(heading_error)
+        if beside * heading_error > 0.0:
+            heading_gain *= 1.0 + (self.outward_boost - 1.0) * min(1.0, abs(beside) / 0.03)
         angular_speed = lane_follow_angular_speed(
             lane_speed,
             lane_offset,
             heading_error,
             self.lateral_gain,
-            self.heading_gain,
+            heading_gain,
             self.max_lane_follow_angular_speed,
         )
+        # Slipping tyres turn the car without the wheels knowing. The camera sees it as an offset
+        # that stays, so steer a little more for as long as it is there.
+        driven = max(0., self.odometry.twist.twist.linear.x) * self.control_period
+        if self.slip:
+            self.pull = self.slip.update(self.road.turned, driven)
+        else:
+            self.pull = max(-MAX_PULL, min(MAX_PULL, self.pull + PULL_GAIN * lane_offset * driven))
+        angular_speed += (self.pull + curve) * lane_speed
+        if self.heading_rate.last and now - self.heading_rate.last[0] < 0.2:
+            angular_speed += self.heading_d * (self.heading_rate.rate + curve * lane_speed)
         command.linear.x = self._speed_feedback(lane_speed)
         command.angular.z = self._limit_angular_speed(angular_speed, lane_speed)
+        if self.ahead:
+            turning = command.angular.z + self.trim.per_metre * lane_speed      # without what only cancels the pull
+            self.ahead.order(now, max(0.0, self.odometry.twist.twist.linear.x), turning, self.control_period)
         self.publisher.publish(command)
 
     def _speed_feedback(self, reference):
@@ -442,8 +576,15 @@ class LaneControllerNode(Node):
     def _limit_angular_speed(self, angular_speed, speed):
         # Learn only while driving: after a stop the last command was zero.
         moving = self.odometry.twist.twist
+        measured = moving.angular.z
+        if self.pull_from_camera > 0.0:     # the road seems to turn the other way. NaN, which is skipped, without a new picture
+            last = self.heading_rate.last
+            now = self.get_clock().now().nanoseconds * 1e-9
+            # Not while it gets going: a crawling start would teach it a pull that is not there.
+            fresh = last and now - last[0] < 0.3 and moving.linear.x > 0.6 * self.cruise_speed
+            measured = -self.heading_rate.rate if fresh else math.nan
         if self.last_angular_speed:
-            self.trim.learn(self.last_angular_speed, moving.angular.z,
+            self.trim.learn(self.last_angular_speed, measured,
                             moving.linear.x, self.control_period)
         else:
             self.trim.restart()

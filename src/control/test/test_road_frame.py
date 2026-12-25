@@ -2,7 +2,7 @@
 
 import math
 
-from control.road_frame import RoadFrame, TurnTrim
+from control.road_frame import HeadingRate, RoadFrame, SlipTurn, TurnTrim
 from control.trajectory import slow_for_turn
 import pytest
 
@@ -118,3 +118,35 @@ def test_a_sharp_turn_slows_the_car_and_keeps_the_path():
     assert turn == pytest.approx(-0.6)
     assert turn / speed == pytest.approx(-0.8 / 0.25)
     assert slow_for_turn(0.25, 5.0, 0.6)[0] == pytest.approx(0.125)      # never crawls
+
+
+def test_a_trim_without_limit_never_steers():
+    trim = TurnTrim(limit_per_m=0.0)
+    for _ in range(200):
+        trim.learn(0.0, 0.8, 0.5, 0.05)     # the wheels feel a turn that nobody asked for
+    assert trim.correct(0.2, 0.5) == 0.2
+
+
+def test_slip_is_learned_from_the_camera():
+    """The wheels go straight, but the car turns right .4 rad each metre: the road seems to turn left."""
+    slip, turned = SlipTurn(0.4), 0.0
+    slip.update(turned, 0.0)
+    for _ in range(200):
+        turned += 0.4 * 0.01
+        found = slip.update(turned, 0.01)
+    assert abs(found - 0.4) < 0.01
+
+
+def test_heading_rate_follows_the_camera_and_forgets_after_a_gap():
+    rate = HeadingRate()
+    for i in range(30):
+        found = rate.update(i / 30, 0.5 * i / 30)
+    assert abs(found - 0.5) < 0.02
+    assert rate.update(2.0, 0.3) == 0.0
+
+
+def test_the_lane_controller_can_be_loaded():
+    """No other test opens this file: a typing mistake in it would only show on the car."""
+    pytest.importorskip('rclpy')
+    from control.lane_controller_node import LaneControllerNode
+    assert LaneControllerNode

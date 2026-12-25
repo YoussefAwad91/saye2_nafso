@@ -7,7 +7,9 @@ A small car with two driven rear wheels and a front caster follows black tape us
 - **Task 1:** follow a single 10 m lane.
 - **Task 2:** start in the right lane of a 10 m two-lane track and change lanes around two boxes.
 
-Everything here is tested in simulation only. The real car has not been tested with these settings.
+**On the real car (24 Dec 2026):** Task 2 on the granite floor at 45 cm/s, changing lanes on the distance sensor, passed both boxes in 4 of 5 drives with the same settings. Those settings are in `pi/car.yaml` and `pi/task2.yaml`. Task 1 has not been driven with them yet.
+
+The simulation results below were recorded before the wheel size, the camera position and the steering gains were changed to those of the real car.
 
 **New here? Read the [guide](docs/Guide.md)** ([PDF](docs/Guide.pdf)). It explains the simulation, the noise, the comparisons and the results in about ten minutes. There is also a [one-page sheet of questions and answers](docs/Questions%20and%20answers.pdf).
 
@@ -88,13 +90,13 @@ The true position (`evaluation/ground_truth`) is only used to judge a run. No pr
 | Item | Value |
 |---|---|
 | Length × width × height | 0.2626 × 0.2131 × 0.1118 m |
-| Front / rear of the car from the axle | 0.2201 m / 0.0425 m |
-| Wheel radius | 0.0425 m (measured on the car) |
+| Front / rear of the car from the axle | 0.2201 m / 0.0400 m |
+| Wheel radius | 0.0400 m (80 mm across) |
 | Distance between wheels | 0.183 m (measured on the car) |
 | Total mass | 0.968 kg |
-| Camera tilt | 0.480 rad (27.5°) down |
+| Camera | 0.150 m above the floor, 0.504 rad (28.9°) down |
 
-The lane detector uses the camera's tilt and field of view to turn pixels into metres, so update it if the camera mount changes. The base is MDF and the other plates are PLA. Masses come from datasheets and shop listings, the encoder brackets are an estimate, and the power bank position is a guess. The real car's settings are in `src/bringup/config/params.yaml` and use the same measured wheel values. They have not been driven yet, so make the first real drive a slow test.
+The lane detector uses the camera's tilt and field of view to turn pixels into metres, so update it if the camera mount changes. The base is MDF and the other plates are PLA. Masses come from datasheets and shop listings, the encoder brackets are an estimate, and the power bank position is a guess. The real car's settings are in `src/bringup/config/params.yaml` and use the same measured wheel values. The Pi loads `pi/car.yaml` on top of them.
 
 ## Corridor floor
 
